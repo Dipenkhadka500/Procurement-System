@@ -1,0 +1,540 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Plus, Eye, Check, X, Trash2 } from 'lucide-react';
+import { apiGet, apiPost } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
+import { useNotification } from '../../contexts/NotificationContext';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
+
+interface PoRow {
+  id: string;
+  po_number: string;
+  po_date: string;
+  quotation_number?: string;
+  supplier_name: string;
+  supplier_country: string;
+  currency: string;
+  incoterms: string;
+  delivery_terms: string;
+  payment_terms: string;
+  expected_delivery_date: string;
+  total_amount: number;
+  total_amount_npr: number;
+  status: string;
+  items: Array<{
+    id: string;
+    item_code: string;
+    item_name: string;
+    ordered_qty: number;
+    received_qty: number;
+    outstanding_qty: number;
+    unit_symbol: string;
+    unit_price: number;
+    line_total: number;
+  }>;
+}
+
+interface PoDetail extends PoRow {
+  supplier_contact: string;
+  supplier_phone: string;
+  payments: Array<{ payment_number: string; payment_type: string; amount_npr: number; status: string }>;
+  shipments: Array<{ shipment_number: string; bl_awb_number: string; shipment_status: string; forwarder_name: string }>;
+  grns: Array<{ grn_number: string; grn_date: string; invoice_number: string; warehouse_name: string; total_value_npr: number }>;
+}
+
+export const PurchaseOrdersPage: React.FC = () => {
+  const { master, hasPermission } = useAuth();
+  const { notifySuccess, notifyError, confirmAction } = useNotification();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [rows, setRows] = useState<PoRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<PoDetail | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const [form, setForm] = useState({
+    poDate: todayIso(),
+    supplierId: '',
+    currency: 'NPR',
+    incoterms: 'CIF',
+    deliveryTerms: 'Road delivery to Biratnagar Plant',
+    paymentTerms: 'Net 30 Days',
+    expectedDeliveryDate: todayIso(),
+    freightCharges: 0,
+    otherCharges: 0,
+    remarks: '',
+  });
+  const [lines, setLines] = useState<Array<{ itemId: string; orderedQty: number; unitId: string; unitPrice: number }>>([
+    { itemId: '', orderedQty: 100, unitId: '', unitPrice: 0 },
+  ]);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await apiGet<PoRow[]>('/purchase-orders');
+      setRows(data);
+    } catch (err) {
+      notifyError('Failed to load purchase orders', err instanceof Error ? err.message : '');
+    } finally {
+      setLoading(false);
+    }
+  }, [notifyError]);
+
+  const openDetail = useCallback(
+    async (poId: string) => {
+      try {
+        const d = await apiGet<PoDetail>(`/purchase-orders/${poId}`);
+        setDetail(d);
+      } catch (err) {
+        notifyError('Failed to load PO details', err instanceof Error ? err.message : '');
+      }
+    },
+    [notifyError]
+  );
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    const poId = searchParams.get('poId');
+    if (poId) {
+      openDetail(poId);
+    }
+  }, [searchParams, openDetail]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const valid = lines.filter((l) => l.itemId && l.orderedQty > 0);
+    if (!form.supplierId || valid.length === 0) {
+      notifyError('Validation', 'Select a supplier and at least one item');
+      return;
+    }
+    try {
+      const res = await apiPost<{ poNumber: string }>('/purchase-orders', { ...form, items: valid });
+      notifySuccess('Purchase Order Created', `${res.data.poNumber} saved`);
+      setCreateOpen(false);
+      loadData();
+    } catch (err) {
+      notifyError('Creation failed', err instanceof Error ? err.message : '');
+    }
+  };
+
+  const handleDecision = async (po: PoRow, action: 'APPROVED' | 'CANCELLED') => {
+    const ok = await confirmAction({
+      title: `${action === 'APPROVED' ? 'Approve' : 'Cancel'} ${po.po_number}?`,
+      message: `Supplier: ${po.supplier_name} · Total: ${formatCurrency(po.total_amount_npr)}`,
+      confirmLabel: action === 'APPROVED' ? 'Approve PO' : 'Cancel PO',
+      tone: action === 'CANCELLED' ? 'danger' : 'primary',
+    });
+    if (!ok) return;
+    try {
+      await apiPost(`/purchase-orders/${po.id}/decision`, { action });
+      notifySuccess('Purchase Order Updated', `${po.po_number} ${action.toLowerCase()}`);
+      loadData();
+    } catch (err) {
+      notifyError('Action failed', err instanceof Error ? err.message : '');
+    }
+  };
+
+  const columns: ColumnDef<PoRow>[] = [
+    {
+      key: 'po_number',
+      header: 'PO Number',
+      sortable: true,
+      sortValue: (p) => p.po_number,
+      render: (p) => (
+        <button
+          type="button"
+          onClick={() => openDetail(p.id)}
+          className="text-left font-mono text-xs font-semibold text-cyan-700 hover:underline"
+        >
+          {p.po_number}
+        </button>
+      ),
+    },
+    {
+      key: 'po_date',
+      header: 'PO Date / Expected',
+      sortable: true,
+      sortValue: (p) => p.po_date,
+      render: (p) => (
+        <div className="font-mono text-xs">
+          <span className="block text-slate-900">{formatDate(p.po_date)}</span>
+          <span className="block text-slate-500">ETA: {formatDate(p.expected_delivery_date)}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'supplier',
+      header: 'Supplier',
+      sortable: true,
+      sortValue: (p) => p.supplier_name,
+      render: (p) => (
+        <div>
+          <span className="block font-medium text-slate-900">{p.supplier_name}</span>
+          <span className="block text-xs text-slate-500">
+            {p.incoterms} · {p.payment_terms}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'total',
+      header: 'PO Value (Orig / NPR)',
+      align: 'right',
+      sortable: true,
+      sortValue: (p) => p.total_amount_npr,
+      render: (p) => (
+        <div className="text-right font-mono text-xs">
+          <span className="block font-semibold text-slate-900">{formatCurrency(p.total_amount, p.currency)}</span>
+          <span className="block text-slate-500">{formatCurrency(p.total_amount_npr)}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (p) => <StatusBadge status={p.status} />,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (p) => (
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openDetail(p.id)}
+            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Eye className="h-3.5 w-3.5 text-cyan-600" /> View
+          </button>
+          {p.status === 'Pending Approval' && hasPermission('PO_APPROVE') && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleDecision(p, 'APPROVED')}
+                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+              >
+                <Check className="h-3.5 w-3.5" /> Approve
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDecision(p, 'CANCELLED')}
+                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+              >
+                <X className="h-3.5 w-3.5" /> Cancel
+              </button>
+            </>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        title="Purchase Order Management"
+        description="Official purchase orders linked to quotations, LC/TT payments, shipments, and Goods Receipt (GRN)."
+        actions={
+          hasPermission('PO_MANAGE') && (
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
+            >
+              <Plus className="h-4 w-4" />
+              New Direct PO
+            </button>
+          )
+        }
+      />
+
+      <DataTable
+        data={rows}
+        columns={columns}
+        rowKey={(p) => p.id}
+        loading={loading}
+        searchPlaceholder="Search PO number, supplier, or terms..."
+        dateFilter={{ getDate: (p) => p.po_date, label: 'PO Date' }}
+        exportConfig={{
+          fileName: 'purchase_orders',
+          title: 'Purchase Orders',
+          sheetName: 'Purchase Orders',
+          mapRow: (p) => ({
+            'PO #': p.po_number,
+            'PO Date': formatDate(p.po_date),
+            Expected: formatDate(p.expected_delivery_date),
+            Supplier: p.supplier_name,
+            Country: p.supplier_country,
+            Currency: p.currency,
+            Incoterms: p.incoterms,
+            'Total (Orig)': p.total_amount,
+            'Total (NPR)': p.total_amount_npr,
+            Status: p.status,
+          }),
+        }}
+      />
+
+      {/* Create Direct PO Modal */}
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Purchase Order">
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Supplier</label>
+              <select
+                required
+                value={form.supplierId}
+                onChange={(e) => {
+                  const sup = master?.suppliers.find((s) => s.id === e.target.value);
+                  setForm({
+                    ...form,
+                    supplierId: e.target.value,
+                    currency: sup?.currency || 'NPR',
+                    paymentTerms: sup?.payment_terms || 'Net 30 Days',
+                  });
+                }}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              >
+                <option value="">Select Supplier...</option>
+                {master?.suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.currency})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">PO Date</label>
+              <input type="date" required value={form.poDate} onChange={(e) => setForm({ ...form, poDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Expected Delivery</label>
+              <input type="date" required value={form.expectedDeliveryDate} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Currency & Incoterms</label>
+              <div className="grid grid-cols-2 gap-2">
+                <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm">
+                  <option value="NPR">NPR</option>
+                  <option value="INR">INR</option>
+                  <option value="USD">USD</option>
+                  <option value="EUR">EUR</option>
+                </select>
+                <input type="text" required value={form.incoterms} onChange={(e) => setForm({ ...form, incoterms: e.target.value })} className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Delivery Terms</label>
+              <input type="text" required value={form.deliveryTerms} onChange={(e) => setForm({ ...form, deliveryTerms: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Payment Terms</label>
+              <input type="text" required value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 p-3.5">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-700">PO Items</span>
+              <button
+                type="button"
+                onClick={() => setLines([...lines, { itemId: '', orderedQty: 1, unitId: '', unitPrice: 0 }])}
+                className="text-xs font-semibold text-cyan-700"
+              >
+                + Add Item
+              </button>
+            </div>
+            <div className="space-y-2">
+              {lines.map((line, idx) => (
+                <div key={idx} className="grid grid-cols-12 items-center gap-2 text-xs">
+                  <select
+                    required
+                    value={line.itemId}
+                    onChange={(e) => {
+                      const chosen = master?.items.find((i) => i.id === e.target.value);
+                      const copy = [...lines];
+                      copy[idx] = {
+                        ...copy[idx],
+                        itemId: e.target.value,
+                        unitId: chosen?.unit_id || '',
+                        unitPrice: chosen?.standard_rate || 0,
+                      };
+                      setLines(copy);
+                    }}
+                    className="col-span-6 rounded border border-slate-200 px-2 py-1.5"
+                  >
+                    <option value="">Select Item...</option>
+                    {master?.items.map((it) => (
+                      <option key={it.id} value={it.id}>
+                        {it.item_code} — {it.item_name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="any"
+                    required
+                    placeholder="Qty"
+                    value={line.orderedQty}
+                    onChange={(e) => {
+                      const copy = [...lines];
+                      copy[idx].orderedQty = Number(e.target.value);
+                      setLines(copy);
+                    }}
+                    className="col-span-2 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    placeholder="Price"
+                    value={line.unitPrice}
+                    onChange={(e) => {
+                      const copy = [...lines];
+                      copy[idx].unitPrice = Number(e.target.value);
+                      setLines(copy);
+                    }}
+                    className="col-span-3 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                  />
+                  <button
+                    type="button"
+                    disabled={lines.length === 1}
+                    onClick={() => setLines(lines.filter((_, i) => i !== idx))}
+                    className="col-span-1 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
+            <button type="submit" className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Create Purchase Order</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* PO Detail Modal */}
+      <Modal
+        open={Boolean(detail)}
+        onClose={() => {
+          setDetail(null);
+          if (searchParams.get('poId')) {
+            setSearchParams({});
+          }
+        }}
+        title={detail ? `Purchase Order ${detail.po_number}` : ''}
+        subtitle={detail ? `${detail.supplier_name} (${detail.supplier_country}) · Status: ${detail.status}` : ''}
+        maxWidthClass="max-w-4xl"
+      >
+        {detail && (
+          <div className="space-y-5 text-xs">
+            <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-3">
+              <div>
+                <span className="block text-slate-500">PO Date / Expected</span>
+                <span className="font-mono font-semibold text-slate-900">
+                  {formatDate(detail.po_date)} → {formatDate(detail.expected_delivery_date)}
+                </span>
+              </div>
+              <div>
+                <span className="block text-slate-500">Terms</span>
+                <span className="font-semibold text-slate-900">
+                  {detail.incoterms} · {detail.payment_terms}
+                </span>
+              </div>
+              <div className="sm:text-right">
+                <span className="block text-slate-500">Total Value</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {formatCurrency(detail.total_amount, detail.currency)} ({formatCurrency(detail.total_amount_npr)})
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="mb-2 font-semibold text-slate-800">Line Items & Outstanding Quantities</h4>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 text-left">Item</th>
+                    <th className="py-2 text-right">Ordered</th>
+                    <th className="py-2 text-right">Received (GRN)</th>
+                    <th className="py-2 text-right">Outstanding</th>
+                    <th className="py-2 text-right">Unit Price</th>
+                    <th className="py-2 text-right">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {detail.items.map((it) => (
+                    <tr key={it.id}>
+                      <td className="py-2 font-medium text-slate-900">
+                        <span className="font-mono text-slate-500">{it.item_code}</span> · {it.item_name}
+                      </td>
+                      <td className="py-2 text-right font-mono">{formatNumber(it.ordered_qty)} {it.unit_symbol}</td>
+                      <td className="py-2 text-right font-mono text-emerald-700">{formatNumber(it.received_qty)}</td>
+                      <td className="py-2 text-right font-mono font-semibold text-amber-700">{formatNumber(it.outstanding_qty)}</td>
+                      <td className="py-2 text-right font-mono">{formatCurrency(it.unit_price, detail.currency)}</td>
+                      <td className="py-2 text-right font-mono font-semibold">{formatCurrency(it.line_total, detail.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 p-3">
+                <h5 className="mb-2 font-semibold text-slate-800">LC / TT Payments ({detail.payments.length})</h5>
+                {detail.payments.length === 0 ? (
+                  <p className="text-slate-400">No payments recorded</p>
+                ) : (
+                  detail.payments.map((p) => (
+                    <div key={p.payment_number} className="mb-1.5 flex items-center justify-between">
+                      <span className="font-mono">{p.payment_number} ({p.payment_type})</span>
+                      <StatusBadge status={p.status} />
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="rounded-lg border border-slate-200 p-3">
+                <h5 className="mb-2 font-semibold text-slate-800">Shipments ({detail.shipments.length})</h5>
+                {detail.shipments.length === 0 ? (
+                  <p className="text-slate-400">No shipments linked</p>
+                ) : (
+                  detail.shipments.map((s) => (
+                    <div key={s.shipment_number} className="mb-1.5 flex items-center justify-between">
+                      <span className="font-mono">{s.shipment_number}</span>
+                      <StatusBadge status={s.shipment_status} />
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="rounded-lg border border-slate-200 p-3">
+                <h5 className="mb-2 font-semibold text-slate-800">GRN Receipts ({detail.grns.length})</h5>
+                {detail.grns.length === 0 ? (
+                  <p className="text-slate-400">No GRNs posted</p>
+                ) : (
+                  detail.grns.map((g) => (
+                    <div key={g.grn_number} className="mb-1.5 flex items-center justify-between">
+                      <span className="font-mono">{g.grn_number}</span>
+                      <span className="font-mono">{formatCurrency(g.total_value_npr)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+};

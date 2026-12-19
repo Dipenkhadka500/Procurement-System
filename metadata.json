@@ -1,0 +1,6 @@
+{
+  "name": "DIPEN SYSTEM",
+  "description": "Enterprise Manufacturing ERP System covering Procurement, Tenders, BOM, Production, Inventory Ledger, GRN, Dispatch, and Financial Reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

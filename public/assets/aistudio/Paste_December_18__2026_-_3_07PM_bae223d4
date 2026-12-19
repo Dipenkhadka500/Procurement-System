@@ -1,0 +1,1092 @@
+# MASTER PROMPT: DIPEN SYSTEM
+
+## Enterprise Manufacturing ERP – Full-Stack Architecture
+
+Act as a Senior ERP Solution Architect, Java Spring Boot Developer, React.js Developer, PostgreSQL Database Architect, DevOps Engineer, and Enterprise UI/UX Designer.
+
+I want to develop a complete, production-ready Manufacturing ERP system named **DIPEN SYSTEM**.
+
+The application must be built using a modern full-stack architecture. It must be scalable, secure, modular, maintainable, and suitable for real-world manufacturing and business operations.
+
+IMPORTANT: Preserve all existing business requirements, modules, workflows, features, and business logic described in this prompt. Only change the technology stack, development tools, backend architecture, database architecture, and deployment configuration.
+
+---
+
+# 1. TECHNOLOGY STACK AND DEVELOPMENT TOOLS
+
+## A. Frontend Technology
+
+Use:
+
+- HTML5 – application structure.
+- CSS3 – styling and responsive layouts.
+- JavaScript (ES6+) – application logic.
+- React.js – frontend framework.
+- React Router – page navigation and routing.
+- Axios – communication with backend APIs.
+- Chart.js – interactive dashboard charts.
+- Font Awesome – icons.
+- React Hooks – component state and lifecycle management.
+
+Frontend requirements:
+
+- Component-based architecture.
+- Reusable UI components.
+- Centralized API service.
+- Protected routes.
+- Form validation.
+- Responsive dashboard.
+- Reusable tables, forms, modals, and notification components.
+- Centralized error handling.
+- Loading states and confirmation dialogs.
+
+Use Vite as the React development and build tool.
+
+## B. Backend Technology
+
+Use Java and Spring Boot.
+
+Required technologies:
+
+- Java 21 LTS.
+- Spring Boot.
+- Spring Web (REST API).
+- Spring Data JPA.
+- Hibernate ORM.
+- Spring Security.
+- JWT Authentication.
+- Spring Validation.
+- Spring Boot Actuator.
+- Maven for dependency management.
+- Lombok where appropriate.
+- Flyway for database migration.
+
+Backend architecture must follow a layered structure:
+
+1. Controller Layer
+2. Service Layer
+3. Repository Layer
+4. Entity Layer
+5. DTO Layer
+6. Configuration Layer
+7. Security Layer
+8. Exception Handling Layer
+9. Utility Layer
+
+Business logic must be implemented in the service layer, not inside React components or controllers.
+
+## C. Database Technology
+
+Use PostgreSQL as the primary relational database.
+
+Requirements:
+
+- Proper relational database architecture.
+- Primary keys and foreign keys.
+- Unique constraints.
+- Database indexes.
+- Referential integrity.
+- Transaction management.
+- Optimized SQL queries.
+- Proper decimal precision for financial calculations.
+- Database normalization.
+- Audit timestamps.
+- Soft deletion where appropriate.
+
+Use Spring Data JPA and Hibernate for database operations.
+
+Use Flyway for version-controlled database migrations.
+
+Never use Google Sheets as the primary database.
+
+## D. Containerization and Deployment
+
+Use:
+
+- Docker.
+- Docker Compose.
+- Dockerfile for React frontend.
+- Dockerfile for Spring Boot backend.
+- PostgreSQL Docker container.
+- Environment variables for configuration.
+- Persistent PostgreSQL volumes.
+- Docker networking.
+
+The complete application must be deployable through Docker Compose.
+
+Create a development environment and a production-ready configuration.
+
+Never hardcode database credentials, JWT secrets, API keys, or other sensitive information.
+
+Use `.env` configuration and environment variables.
+
+## E. Required Project Structure
+
+Create a professional, modular project structure.
+
+dipen-system/
+
+```
+frontend/
+    public/
+    src/
+        assets/
+        components/
+        layouts/
+        pages/
+        modules/
+            dashboard/
+            procurement/
+            suppliers/
+            freight-forwarders/
+            quotations/
+            purchase-orders/
+            payments/
+            shipments/
+            tenders/
+            inventory/
+            production/
+            bom/
+            grn/
+            dispatch/
+            reports/
+            users/
+        services/
+        hooks/
+        contexts/
+        routes/
+        utils/
+        styles/
+        App.jsx
+        main.jsx
+    package.json
+    vite.config.js
+    Dockerfile
+
+backend/
+    src/main/java/com/dipen/system/
+        config/
+        controller/
+        service/
+        repository/
+        entity/
+        dto/
+        mapper/
+        security/
+        exception/
+        validation/
+        util/
+        DipenSystemApplication.java
+
+    src/main/resources/
+        application.yml
+        application-dev.yml
+        application-prod.yml
+        db/migration/
+
+    src/test/
+    pom.xml
+    Dockerfile
+
+database/
+    init/
+
+docker-compose.yml
+.env.example
+README.md
+```
+
+Organize modules independently wherever practical.
+
+---
+
+# 2. ERP MODULES
+
+Develop the following integrated modules.
+
+## A. Dashboard
+
+Display the following KPIs:
+
+- Total purchase order value (NPR). Convert other currencies into NPR using current exchange rates.
+- Pending purchase orders.
+- Outstanding supplier payments and customer payments side by side in separate KPI cards, including daily/monthly/yearly filters.
+- Import shipments in transit, showing India and third-country shipments separately.
+- Total inventory value in NPR. Make this card clickable and navigate to the inventory report.
+- Low-stock alerts. Make this card clickable and navigate to the complete low-stock item list.
+- Production quantity in PCS. Make this card clickable and navigate to production reports.
+- Dispatch quantity in PCS. Make this card clickable and navigate to dispatch reports.
+
+Dashboard charts:
+
+- Procurement value chart.
+- Dispatch quantity chart.
+- Recent purchase item list.
+- Low-stock item list.
+- Production by category chart.
+- Tender analysis by item.
+- Line charts, bar charts, and pie charts.
+
+Every chart must have date-from and date-to filters.
+
+Additional features:
+
+- Recent transactions.
+- Dynamic KPI calculations.
+- Date-based filtering.
+- Interactive chart navigation.
+- Real-time database-driven information.
+
+No hardcoded demonstration figures.
+
+## B. Procurement and Tender Management
+
+### 1. Purchase Indent Management
+
+- Indent number and date.
+- Department and requester.
+- Item code and description.
+- Required quantity and unit.
+- Required delivery date.
+- Priority.
+- Approval workflow.
+- Indent tracking.
+
+### 2. Supplier Management
+
+- Supplier master database.
+- Supplier PAN number and GST number.
+- Supplier contact information.
+- Country and address.
+- Payment terms.
+- Currency.
+- Lead time.
+- Supplier performance history.
+
+### 3. Freight Forwarder Management
+
+- Freight forwarder master database.
+- Forwarder name.
+- Address.
+- Contact information.
+- Email.
+
+### 4. Quotation and Proforma Invoice
+
+- Link quotations to purchase indents.
+- Support multiple items within one quotation.
+- Multiple supplier quotations.
+- Item-wise price comparison.
+- Currency and Incoterms.
+- Freight and other charges.
+- Quotation validity.
+- PDF/document attachment upload.
+- PDF preview.
+- Replace uploaded documents if incorrect.
+- MD approval/rejection.
+- Approved quotations must become available for purchase order creation.
+
+### 5. Purchase Order Management
+
+- Automatic PO numbering.
+- Generate purchase orders from approved quotations.
+- Supplier information.
+- Item-wise quantity and pricing.
+- Total PO value.
+- Incoterms.
+- Delivery terms.
+- Payment terms.
+- Expected delivery date.
+- Approval tracking.
+- Purchase orders must be available as references for GRN.
+
+### 6. Import LC/TT Management
+
+- LC and TT payment records.
+- Purchase order reference (PO number and supplier name).
+- Bank information.
+- Payment type (LC, TT, Advance, Others).
+- Currency (USD, INR, NPR, EUR, Others).
+- Amount.
+- LC number.
+- LC opening date.
+- Maturity/transmitted date.
+- Status (Pending, In Progress, Completed).
+- Advance and balance payments.
+- Outstanding payment dashboard.
+- Link payments to purchase orders.
+
+### 7. Import Shipment Tracking
+
+- Purchase order reference.
+- Clicking a PO number must navigate to that particular purchase order's details.
+- Supplier.
+- Freight forwarder.
+- Shipping line.
+- POL and POD.
+- Container number.
+- BL/AWB number.
+- ETD and ETA.
+- Actual departure date.
+- Actual arrival date.
+- Customs clearance.
+- Approximate freight amount in NPR.
+- Shipment status.
+
+### 8. Tender Management
+
+- Tender number.
+- Tender name.
+- Address and contact information.
+- Publication date.
+- Submission deadline.
+- Item name, quantity, and rate.
+- Bid security amount and status.
+- Tender result (Win or Lose).
+- If won, automatically provide the tender number reference to Tender Tracking.
+
+### 9. Tender Tracking
+
+- Tender name, address, and contact information.
+- Last submission date.
+- Item name.
+- Unit.
+- Quantity.
+- Rate (including VAT).
+- Amount.
+- Muchulka status and date.
+- Letter of Intent (LOI) status and date.
+- Letter of Acceptance (LOA) status and date.
+- Performance Guarantee (PG) status and date.
+- Sample submission status and date.
+- Production status.
+- Dispatch status and date.
+- Remarks section.
+
+---
+
+# 3. OPERATIONS MANAGEMENT
+
+## 1. Item Master
+
+- Item code.
+- Item name.
+- Categories.
+- Unit.
+- UOM conversion (e.g., 1 CTN = 60 PKT).
+- HSN code.
+- Reorder level.
+
+## 2. Bill of Materials (BOM)
+
+BOM must be uniquely named for each production item.
+
+Build the BOM using a table-based interface.
+
+Left side:
+
+- Input items (Production Issue).
+- Item code.
+- Item name.
+- Quantity.
+- Rate.
+- Amount.
+
+Right side:
+
+- Output items (Production Receipt).
+- Item code.
+- Item name.
+- Quantity.
+- Rate.
+- Amount.
+
+The BOM must support multiple input and output items.
+
+Calculate quantities, rates, and amounts automatically.
+
+## 3. Production Process
+
+Implement:
+
+- Production Issue (Consume).
+- Production Receipt (Received).
+- Production date.
+- Item code.
+- Item name.
+- Quantity.
+- Unit.
+- Batch number.
+- Wastage.
+
+After production issue, the consumed material stock must decrease.
+
+After production receipt, the finished product stock must increase.
+
+All inventory transactions must be linked to their production records.
+
+## 4. Production Management
+
+- Production planning.
+- Production orders.
+- BOM-based material requirements.
+- Material issue.
+- Production entry.
+- Batch number.
+- Produced quantity.
+- Rejected quantity.
+- Production efficiency.
+- Finished goods receipt.
+- Production cost calculation.
+
+## 5. Inventory Ledger
+
+Item categories:
+
+- Raw Materials.
+- Packing Materials.
+- Semi-finished Goods.
+- Finished Goods.
+- Store and Spares.
+- Wastage.
+
+Inventory ledger must include:
+
+- Opening stock.
+- Received/Production.
+- Dispatch/Consume.
+- Closing balance.
+- Rate and stock value.
+- Multiple warehouses.
+- Reorder levels.
+- Low-stock notifications.
+- Real-time stock balances.
+
+Maintain complete item-wise transaction history.
+
+## 6. Goods Receipt (GRN)
+
+Generate GRN using approved purchase order references.
+
+Fields:
+
+- Invoice number.
+- Invoice date.
+- Item code.
+- Item name.
+- Quantity.
+- Unit.
+- Currency.
+- Batch number.
+- Storage location.
+- Manufacturing date.
+- Expiry date.
+
+Update inventory automatically after successful GRN posting.
+
+Prevent duplicate receipt transactions.
+
+Support partial goods receipts against purchase orders.
+
+## 7. Dispatch Management
+
+- Dispatch number.
+- Customer/location.
+- Product and quantity.
+- Warehouse selection.
+- Vehicle number.
+- Driver details.
+- Delivery challan.
+- Dispatch confirmation.
+- Automatic finished-goods stock deduction.
+
+---
+
+# 4. INTEGRATED BUSINESS WORKFLOW
+
+The entire ERP must follow this workflow:
+
+Purchase Indent
+→ Supplier Search
+→ Quotation Collection
+→ Price Comparison
+→ MD Approval
+→ Purchase Order
+→ Supplier Production
+→ LC/TT Payment
+→ Shipment Tracking
+→ Customs Clearance
+→ Goods Receipt
+→ Inventory Update
+→ BOM Material Planning
+→ Production
+→ Finished Goods Inventory
+→ Dispatch.
+
+Every transaction must be linked using unique reference IDs and proper database relationships.
+
+The workflow must be genuinely integrated. Avoid isolated modules with duplicate data entry.
+
+---
+
+# 5. POSTGRESQL DATABASE ARCHITECTURE
+
+Create a properly normalized PostgreSQL database.
+
+Initialize the database with the following logical tables:
+
+1. Users
+2. Roles
+3. Permissions
+4. UserRoles
+5. RolePermissions
+6. Departments
+7. Indents
+8. IndentItems
+9. Suppliers
+10. FreightForwarders
+11. Quotations
+12. QuotationItems
+13. PurchaseOrders
+14. PurchaseOrderItems
+15. Payments
+16. Banks
+17. Shipments
+18. Tenders
+19. TenderItems
+20. TenderTracking
+21. Items
+22. Categories
+23. Units
+24. UOMConversions
+25. Warehouses
+26. InventoryBalances
+27. InventoryTransactions
+28. BOM
+29. BOMItems
+30. ProductionOrders
+31. ProductionIssues
+32. ProductionReceipts
+33. GRN
+34. GRNItems
+35. Dispatch
+36. DispatchItems
+37. Customers
+38. Attachments
+39. Approvals
+40. AuditLogs
+41. Settings
+42. ExchangeRates
+
+Create appropriate:
+
+- Primary keys.
+- Foreign keys.
+- Unique constraints.
+- Indexes.
+- Relationships.
+- Created timestamps.
+- Updated timestamps.
+- Created-by and updated-by references.
+- Transaction status fields.
+
+Use UUID or suitable unique identifiers for primary keys.
+
+Use BigDecimal for monetary calculations in Java and appropriate NUMERIC precision in PostgreSQL.
+
+Use proper database relationships instead of storing repeated information unnecessarily.
+
+Implement Flyway migration scripts.
+
+Never drop or overwrite existing business records during application startup or database initialization.
+
+Database initialization must be safe and repeatable.
+
+---
+
+# 6. BUSINESS LOGIC AND AUTOMATION
+
+Implement the following:
+
+1. Automatically calculate PO totals.
+2. Automatically update outstanding PO quantities.
+3. Automatically update inventory after goods receipt.
+4. Automatically calculate available stock.
+5. Generate material requirements using BOM.
+6. Deduct raw materials when production is completed.
+7. Add finished goods after production.
+8. Deduct finished goods after dispatch confirmation.
+9. Prevent negative stock and display alert notifications.
+10. Prevent duplicate transaction posting.
+11. Generate unique transaction numbers.
+12. Maintain complete audit logs.
+13. Provide date-wise and item-wise reports.
+14. Calculate landed import costs.
+15. Provide supplier-wise purchase analysis.
+
+Use Spring Boot transaction management with `@Transactional` for financial and inventory posting operations.
+
+Use appropriate database locking or optimistic/pessimistic locking to prevent concurrent stock-update conflicts.
+
+Use database constraints and idempotency checks to prevent duplicate posting.
+
+Do not calculate stock independently in different modules.
+
+Maintain a centralized inventory transaction ledger.
+
+Inventory balance must be derived from opening balances and posted transactions, with appropriate balance synchronization.
+
+Implement proper rollback if any part of a transaction fails.
+
+---
+
+# 7. USER ROLES AND PERMISSIONS
+
+Implement role-based access control.
+
+Roles:
+
+- Super Admin.
+- Procurement Officer.
+- Store Officer.
+- Production Officer.
+- Dispatch Officer.
+
+Requirements:
+
+- Users should only access authorized modules.
+- Users should only perform permitted actions.
+- Implement Spring Security.
+- Use JWT authentication.
+- Secure backend REST endpoints.
+- Implement server-side role and permission validation.
+- Frontend protected routes must reflect the user's permissions.
+- Do not rely on hidden frontend buttons for security.
+- Implement secure password hashing using BCrypt.
+- Provide login, logout, token validation, and session expiration.
+
+---
+
+# 8. USER INTERFACE AND EXPERIENCE
+
+Preserve the existing DIPEN SYSTEM visual identity.
+
+Use:
+
+- Dark navy sidebar.
+- Cyan accent color.
+- Modern dashboard cards.
+- Professional enterprise layout.
+- Responsive design.
+- Searchable tables.
+- Filters and sorting.
+- Modal-based forms.
+- Edit and delete functionality.
+- Status badges.
+- Confirmation dialogs.
+- Loading indicators.
+- Success and error notifications.
+- Live date and time on the top-right side of every page.\
+
+Design requirements:
+
+- Consistent sidebar and top navigation.
+- Reusable page layouts.
+- Responsive tables.
+- Pagination.
+- Advanced search.
+- Form validation.
+- Date range selectors.
+- Professional data-entry forms.
+- Consistent button styles.
+- Clear empty states.
+- Error boundaries.
+- Mobile and desktop compatibility.
+
+Every module should have a consistent UI design.
+
+---
+
+# 9. BACKEND REST API ARCHITECTURE
+
+Create RESTful APIs using Spring Boot.
+
+Use a consistent API structure.
+
+Example:
+
+/api/auth
+/api/dashboard
+/api/indents
+/api/suppliers
+/api/freight-forwarders
+/api/quotations
+/api/purchase-orders
+/api/payments
+/api/shipments
+/api/tenders
+/api/tender-tracking
+/api/items
+/api/categories
+/api/warehouses
+/api/inventory
+/api/bom
+/api/production
+/api/grn
+/api/dispatch
+/api/reports
+/api/users
+/api/roles
+/api/permissions
+/api/settings
+
+Implement standard CRUD operations:
+
+- GET – Retrieve records.
+- POST – Create records.
+- PUT/PATCH – Update records.
+- DELETE – Delete or deactivate records according to business rules.
+
+Important business endpoints:
+
+- Authentication and token generation.
+- Dashboard statistics.
+- Record retrieval.
+- Record creation and updating.
+- Approval and rejection.
+- Inventory transaction posting.
+- Purchase order receiving.
+- Production completion.
+- Dispatch posting.
+- Stock balance retrieval.
+- Report generation.
+- User and permission management.
+
+API requirements:
+
+- Use DTOs instead of exposing database entities directly.
+- Validate requests using Jakarta Bean Validation.
+- Use centralized exception handling with `@RestControllerAdvice`.
+- Return consistent JSON responses.
+- Use proper HTTP status codes.
+- Implement pagination, sorting, and filtering.
+- Apply authorization to every protected endpoint.
+- Document APIs using Swagger/OpenAPI.
+- Use Axios on the React frontend.
+- Centralize API configuration and authentication handling.
+
+Suggested response structure:
+
+{
+"success": true,
+"message": "Operation completed successfully",
+"data": {},
+"timestamp": "..."
+}
+and also show loading circular dialog box but not as animation but as notification in the middle of the screen if any delay 
+
+---
+
+# 10. REPORTING AND EXPORTS
+
+Create downloadable reports with date-wise and item-wise filters for:
+
+- Purchase Orders.
+- Supplier Comparisons.
+- Import Shipments.
+- LC/TT Payments.
+- Stock Balances.
+- Inventory Ledger.
+- Production Reports.
+- Dispatch Reports.
+- Tender Tracking.
+- Monthly Procurement Analysis.
+
+Allow:
+
+- Date-wise filtering.
+- Item-wise filtering.
+- Supplier-wise filtering.
+- Category-wise filtering.
+- Warehouse-wise filtering.
+- Excel export.
+- PDF export.
+
+Reports must retrieve actual database information.
+
+Financial reports must use consistent currency conversion and calculation rules.
+
+---
+
+# 11. SECURITY AND DATA INTEGRITY
+
+Implement enterprise-level security.
+
+Requirements:
+
+- JWT authentication.
+- BCrypt password encryption.
+- Role-based authorization.
+- Request validation.
+- SQL injection protection through parameterized queries and ORM.
+- CORS configuration.
+- Secure environment variables.
+- Database transaction management.
+- Audit logging.
+- Error handling.
+- Secure document uploads.
+- File type and size validation.
+- Restricted document access.
+- Protection against unauthorized API requests.
+
+Never expose passwords, JWT secrets, database credentials, or private configuration in frontend code or Git repositories.
+
+---
+
+# 12. DOCKER AND DEPLOYMENT CONFIGURATION
+
+Create a complete Docker-based environment.
+
+Required containers:
+
+1. React frontend.
+2. Spring Boot backend.
+3. PostgreSQL database.
+
+Create:
+
+- Frontend Dockerfile.
+- Backend Dockerfile.
+- docker-compose.yml.
+- .env.example.
+- Persistent PostgreSQL storage volume.
+- Internal Docker network.
+- Health checks.
+- Application environment configuration.
+
+The system must support the following commands:
+
+Build and start:
+
+docker compose up -d --build
+
+Stop:
+
+docker compose down
+
+View logs:
+
+docker compose logs -f
+
+Check running services:
+
+docker compose ps
+
+Use database persistence so application restarts do not erase records.
+
+Configure database backups and provide restoration instructions.
+
+---
+
+# 13. MANDATORY DEVELOPMENT INSTRUCTIONS
+
+1. Do not deliver mock functionality.
+2. Every button must perform its actual intended action.
+3. Every form must save to PostgreSQL through the backend API.
+4. Every dashboard figure must be calculated from database records.
+5. All modules must communicate with each other.
+6. Do not use hardcoded demonstration values as live business data.
+7. Do not silently ignore errors.
+8. Do not overwrite existing database records during setup.
+9. Do not generate incomplete code or placeholder functions.
+10. Do not put business logic inside React components.
+11. Do not expose database access directly to the frontend.
+12. Do not bypass backend authorization.
+13. Do not duplicate inventory transactions.
+14. Do not allow unapproved transactions to affect stock.
+15. Use database transactions for critical operations.
+16. Implement proper loading, success, and error states.
+17. Maintain clean and reusable code.
+18. Use modular development rather than creating one extremely large source file.
+19. Ensure frontend and backend integration works.
+20. Test all APIs and business workflows.
+
+Before implementation, inspect the project structure and existing source code if an existing application is provided.
+
+Do not remove existing business functionality without explicit approval.
+
+---
+
+# 14. FINAL DELIVERABLES
+
+Generate the complete source code for the following:
+
+## A. Frontend
+
+- Complete React application.
+- HTML structure.
+- CSS styling.
+- JavaScript functionality.
+- React components.
+- All ERP modules.
+- Responsive dashboard.
+- Charts.
+- Tables and forms.
+- API integration.
+- Authentication.
+- Protected routing.
+
+## B. Backend
+
+- Complete Java Spring Boot application.
+- Controllers.
+- Services.
+- Repositories.
+- Entities.
+- DTOs.
+- Mappers.
+- Security configuration.
+- JWT authentication.
+- Business logic.
+- Database integration.
+- Validation.
+- Exception handling.
+- Audit logging.
+- Reporting APIs.
+
+## C. Database
+
+- PostgreSQL schema.
+- Entity relationships.
+- Flyway migration scripts.
+- Indexes and constraints.
+- Initial configuration and seed data.
+- Database backup and restoration instructions.
+
+## D. Docker
+
+- Frontend Dockerfile.
+- Backend Dockerfile.
+- Docker Compose configuration.
+- Environment configuration.
+- Persistent database volume.
+- Deployment instructions.
+
+## E. Documentation
+
+Provide:
+
+1. Complete project folder structure.
+2. Required software installation.
+3. Java and Maven configuration.
+4. Node.js and npm configuration.
+5. PostgreSQL setup.
+6. Environment variable configuration.
+7. Database initialization instructions.
+8. Backend execution instructions.
+9. Frontend execution instructions.
+10. Docker deployment instructions.
+11. API testing instructions.
+12. Testing instructions for every ERP module.
+13. User-role and permission testing.
+14. Backup and restoration instructions.
+15. Remaining limitations, if any.
+
+---
+
+# 15. DEVELOPMENT EXECUTION STRATEGY
+
+Develop the application in properly integrated phases.
+
+Phase 1 – Project Foundation:
+
+- React setup.
+- Spring Boot setup.
+- PostgreSQL connection.
+- Docker configuration.
+- Authentication and security.
+- Database architecture.
+
+Phase 2 – Master Data:
+
+- Users and permissions.
+- Suppliers.
+- Freight forwarders.
+- Items and categories.
+- Warehouses.
+- Units and conversions.
+
+Phase 3 – Procurement:
+
+- Indents.
+- Quotations.
+- Approvals.
+- Purchase orders.
+- Payments.
+- Shipment tracking.
+
+Phase 4 – Tender Management:
+
+- Tender registration.
+- Tender items.
+- Tender tracking.
+- Status management.
+
+Phase 5 – Operations:
+
+- BOM.
+- Production planning.
+- Production issue.
+- Production receipt.
+- Inventory ledger.
+- GRN.
+- Dispatch.
+
+Phase 6 – Dashboard and Reporting:
+
+- KPI calculations.
+- Charts.
+- Financial analysis.
+- Inventory analysis.
+- Production reports.
+- Procurement reports.
+- Excel and PDF exports.
+
+Phase 7 – Final Integration:
+
+- End-to-end workflow testing.
+- Role-based access testing.
+- Transaction integrity testing.
+- Performance optimization.
+- Security testing.
+- Docker deployment.
+
+Complete and test each phase before proceeding to the next.
+
+Do not create disconnected modules or temporary mock integrations.
+
+---
+
+# FINAL EXPECTATION
+
+The final result must be a genuinely functional, integrated, production-oriented Manufacturing ERP system called **DIPEN SYSTEM**.
+
+It must use:
+
+- React.js, HTML5, CSS3 and JavaScript for frontend.
+- Java and Spring Boot for backend.
+- PostgreSQL for database.
+- Docker and Docker Compose for deployment.
+
+All modules must operate through secure REST APIs and share a properly structured relational database.
+
+The system must support real manufacturing, procurement, tender, inventory, production, financial, and dispatch operations.
+
+Prioritize data integrity, security, scalability, maintainability, performance, and professional enterprise UI/UX.
+
+Do not deliver just a visual prototype. Deliver a complete working full-stack ERP application.
+
+Note:For this ERP, I recommend keeping the application as a modular monolith initially, rather than splitting it into microservices.
+Your procurement, GRN, inventory, BOM, production, and dispatch modules have interconnected transactions. For example, completing production must deduct raw materials and add finished goods in a consistent database transaction. A modular monolith makes this easier to implement and maintain initially.
+
+One important point: Build the system in phases, but design the database and module relationships from the beginning. This prevents expensive restructuring when you add more ERP functionality.

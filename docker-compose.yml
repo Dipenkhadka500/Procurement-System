@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dipen-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dipen_system}
+      POSTGRES_USER: ${POSTGRES_USER:-dipen_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_postgres_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - dipen_pgdata:/var/lib/postgresql/data
+      - ./database/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dipen_admin} -d ${POSTGRES_DB:-dipen_system}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dipen-net
+
+  erp-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dipen-erp-app
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      JWT_SECRET: ${JWT_SECRET:-change-this-in-production}
+      DB_PATH: /app/database/data/dipen_erp.db
+    ports:
+      - "3000:3000"
+    volumes:
+      - dipen_erp_data:/app/database/data
+      - dipen_uploads:/app/backend/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - dipen-net
+
+volumes:
+  dipen_pgdata:
+  dipen_erp_data:
+  dipen_uploads:
+
+networks:
+  dipen-net:
+    driver: bridge

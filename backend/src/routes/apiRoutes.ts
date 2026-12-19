@@ -1,0 +1,1091 @@
+import { Router, type Request, type Response, type NextFunction } from 'express';
+import bcrypt from 'bcryptjs';
+import fs from 'fs';
+import { z } from 'zod';
+import { getDb, withTransaction } from '../../../database/db.ts';
+import { authenticate, loadAuthUser, requirePermission, signToken } from '../security/auth.ts';
+import { sendSuccess } from '../dto/apiResponse.ts';
+import { BadRequestError, NotFoundError, UnauthorizedError } from '../exception/AppError.ts';
+import { getUploadFilePath, uploadMiddleware } from '../config/upload.ts';
+import { logAudit } from '../util/sequence.ts';
+import * as procurementService from '../service/procurementService.ts';
+import * as tenderService from '../service/tenderService.ts';
+import * as operationsService from '../service/operationsService.ts';
+import * as inventoryService from '../service/inventoryService.ts';
+import * as dashboardReportService from '../service/dashboardReportService.ts';
+import * as masterAdminService from '../service/masterAdminService.ts';
+
+const router = Router();
+
+const asyncHandler =
+  (fn: (req: Request, res: Response, next: NextFunction) => Promise<void> | void) =>
+  (req: Request, res: Response, next: NextFunction) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+
+// ======================== HEALTH & OPENAPI DOCS ========================
+
+router.get('/health', (_req, res) => {
+  const db = getDb();
+  const row = db.prepare('SELECT 1 AS ok').get();
+  sendSuccess(res, { status: 'UP', database: row ? 'CONNECTED' : 'ERROR' }, 'DIPEN SYSTEM API healthy');
+});
+
+router.get('/docs', (_req, res) => {
+  res.json({
+    openapi: '3.0.3',
+    info: { title: 'DIPEN SYSTEM Enterprise Manufacturing ERP API', version: '1.0.0' },
+    paths: {
+      '/api/auth/login': { post: { summary: 'Authenticate user and obtain JWT' } },
+      '/api/dashboard': { get: { summary: 'Dynamic ERP KPIs & Date-filtered Charts' } },
+      '/api/indents': { get: { summary: 'List indents' }, post: { summary: 'Create indent' } },
+      '/api/quotations': { get: { summary: 'List quotations' }, post: { summary: 'Create quotation' } },
+      '/api/purchase-orders': { get: { summary: 'List POs' }, post: { summary: 'Create PO' } },
+      '/api/payments': { get: { summary: 'List LC/TT & customer payments' }, post: { summary: 'Record payment' } },
+      '/api/shipments': { get: { summary: 'List import shipments' }, post: { summary: 'Create shipment' } },
+      '/api/tenders': { get: { summary: 'List tenders' }, post: { summary: 'Register tender' } },
+      '/api/tender-tracking': { get: { summary: 'List won tender tracking' } },
+      '/api/bom': { get: { summary: 'List BOMs' }, post: { summary: 'Create multi-input/output BOM' } },
+      '/api/production': { get: { summary: 'List production orders' }, post: { summary: 'Create production order' } },
+      '/api/grn': { get: { summary: 'List GRNs' }, post: { summary: 'Post GRN against PO' } },
+      '/api/inventory/balances': { get: { summary: 'Real-time warehouse stock balances' } },
+      '/api/inventory/ledger': { get: { summary: 'Item-wise inventory transaction ledger' } },
+      '/api/dispatch': { get: { summary: 'List dispatches' }, post: { summary: 'Confirm dispatch & deduct stock' } },
+      '/api/reports/:type': { get: { summary: 'Generate filtered ERP report dataset' } },
+    },
+  });
+});
+
+// ======================== AUTHENTICATION ========================
+
+router.post(
+  '/auth/login',
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      username: z.string().min(1),
+      password: z.string().min(1),
+    });
+    const { username, password } = schema.parse(req.body);
+    const db = getDb();
+    const userRow = db
+      .prepare('SELECT id, username, password_hash, is_active FROM users WHERE username = ? OR email = ?')
+      .get(username.trim(), username.trim()) as
+      | { id: string; username: string; password_hash: string; is_active: number }
+      | undefined;
+
+    if (!userRow || !bcrypt.compareSync(password, userRow.password_hash)) {
+      throw new UnauthorizedError('Invalid username or password');
+    }
+    if (userRow.is_active !== 1) {
+      throw new UnauthorizedError('Your account has been deactivated by an administrator');
+    }
+
+    const authUser = loadAuthUser(userRow.id);
+    if (!authUser) throw new UnauthorizedError('Unable to load user permissions');
+
+    withTransaction((txDb) => {
+      txDb.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(userRow.id);
+      logAudit(txDb, userRow.id, userRow.username, 'LOGIN', 'AUTH', userRow.id, 'User authenticated via JWT');
+    });
+
+    const token = signToken(authUser.id, authUser.username);
+    sendSuccess(res, { token, user: authUser }, 'Login successful');
+  })
+);
+
+router.get(
+  '/auth/me',
+  authenticate,
+  asyncHandler((req, res) => {
+    sendSuccess(res, req.user, 'Authenticated session valid');
+  })
+);
+
+router.post(
+  '/auth/logout',
+  authenticate,
+  asyncHandler((req, res) => {
+    const db = getDb();
+    logAudit(db, req.user!.id, req.user!.username, 'LOGOUT', 'AUTH', req.user!.id, 'User logged out');
+    sendSuccess(res, null, 'Logged out successfully');
+  })
+);
+
+// ======================== MASTER BUNDLE ========================
+
+router.get(
+  '/master/bundle',
+  authenticate,
+  asyncHandler((_req, res) => {
+    sendSuccess(res, masterAdminService.getMasterBundle());
+  })
+);
+
+// ======================== DASHBOARD ========================
+
+router.get(
+  '/dashboard',
+  authenticate,
+  requirePermission('DASHBOARD_VIEW'),
+  asyncHandler((req, res) => {
+    const data = dashboardReportService.getDashboardData({
+      dateFrom: typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined,
+      dateTo: typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined,
+      paymentPeriod:
+        req.query.paymentPeriod === 'daily' || req.query.paymentPeriod === 'yearly'
+          ? req.query.paymentPeriod
+          : 'monthly',
+    });
+    sendSuccess(res, data);
+  })
+);
+
+// ======================== PURCHASE INDENTS ========================
+
+router.get(
+  '/indents',
+  authenticate,
+  requirePermission('INDENT_MANAGE', 'INDENT_APPROVE', 'QUOTATION_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, procurementService.listIndents());
+  })
+);
+
+router.post(
+  '/indents',
+  authenticate,
+  requirePermission('INDENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      indentDate: z.string().min(10),
+      departmentId: z.string().min(1),
+      requiredDeliveryDate: z.string().min(10),
+      priority: z.enum(['Low', 'Medium', 'High', 'Urgent']),
+      remarks: z.string().optional(),
+      items: z
+        .array(
+          z.object({
+            itemId: z.string().min(1),
+            requiredQty: z.number().positive(),
+            unitId: z.string().min(1),
+            specification: z.string().optional(),
+          })
+        )
+        .min(1),
+    });
+    const parsed = schema.parse(req.body);
+    const result = procurementService.createIndent(parsed, req.user!);
+    sendSuccess(res, result, 'Purchase indent created successfully', 201);
+  })
+);
+
+router.post(
+  '/indents/:id/decision',
+  authenticate,
+  requirePermission('INDENT_APPROVE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      action: z.enum(['APPROVED', 'REJECTED']),
+      remarks: z.string().optional(),
+    });
+    const { action, remarks } = schema.parse(req.body);
+    const result = procurementService.approveOrRejectIndent(String(req.params.id), action, remarks, req.user!);
+    sendSuccess(res, result, `Indent ${action.toLowerCase()} successfully`);
+  })
+);
+
+// ======================== SUPPLIERS & FREIGHT FORWARDERS ========================
+
+router.get(
+  '/suppliers',
+  authenticate,
+  requirePermission('SUPPLIER_MANAGE', 'QUOTATION_MANAGE', 'PO_MANAGE', 'SHIPMENT_MANAGE', 'GRN_POST'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, masterAdminService.listSuppliersWithStats());
+  })
+);
+
+router.get(
+  '/suppliers/:id/performance',
+  authenticate,
+  requirePermission('SUPPLIER_MANAGE', 'PO_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(res, masterAdminService.getSupplierPerformance(String(req.params.id)));
+  })
+);
+
+router.post(
+  '/suppliers',
+  authenticate,
+  requirePermission('SUPPLIER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      id: z.string().optional(),
+      supplierCode: z.string().min(2),
+      name: z.string().min(2),
+      panNumber: z.string().optional(),
+      gstNumber: z.string().optional(),
+      contactPerson: z.string().min(2),
+      phone: z.string().min(5),
+      email: z.string().optional(),
+      country: z.string().min(2),
+      address: z.string().min(2),
+      paymentTerms: z.string().min(2),
+      currency: z.string().min(3),
+      leadTimeDays: z.number().int().min(1),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, masterAdminService.upsertSupplier(parsed, req.user!), 'Supplier saved successfully', 201);
+  })
+);
+
+router.get(
+  '/freight-forwarders',
+  authenticate,
+  asyncHandler((_req, res) => {
+    sendSuccess(res, masterAdminService.getMasterBundle().freightForwarders);
+  })
+);
+
+router.post(
+  '/freight-forwarders',
+  authenticate,
+  requirePermission('SUPPLIER_MANAGE', 'SHIPMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      id: z.string().optional(),
+      code: z.string().min(2),
+      name: z.string().min(2),
+      address: z.string().min(2),
+      contactPerson: z.string().min(2),
+      phone: z.string().min(5),
+      email: z.string().email(),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, masterAdminService.upsertFreightForwarder(parsed, req.user!), 'Freight forwarder saved', 201);
+  })
+);
+
+// ======================== QUOTATIONS & ATTACHMENTS ========================
+
+router.get(
+  '/quotations',
+  authenticate,
+  requirePermission('QUOTATION_MANAGE', 'QUOTATION_MD_APPROVE', 'PO_MANAGE'),
+  asyncHandler((req, res) => {
+    const indentId = typeof req.query.indentId === 'string' ? req.query.indentId : undefined;
+    sendSuccess(res, procurementService.listQuotations(indentId));
+  })
+);
+
+router.post(
+  '/quotations',
+  authenticate,
+  requirePermission('QUOTATION_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      quotationDate: z.string().min(10),
+      indentId: z.string().min(1),
+      supplierId: z.string().min(1),
+      currency: z.string().min(3),
+      incoterms: z.string().min(2),
+      freightCharges: z.number().min(0),
+      otherCharges: z.number().min(0),
+      validityDate: z.string().min(10),
+      mdRemarks: z.string().optional(),
+      items: z
+        .array(
+          z.object({
+            itemId: z.string().min(1),
+            quantity: z.number().positive(),
+            unitId: z.string().min(1),
+            unitPrice: z.number().min(0),
+            remarks: z.string().optional(),
+          })
+        )
+        .min(1),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, procurementService.createQuotation(parsed, req.user!), 'Quotation created successfully', 201);
+  })
+);
+
+router.post(
+  '/quotations/:id/md-decision',
+  authenticate,
+  requirePermission('QUOTATION_MD_APPROVE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      action: z.enum(['APPROVED', 'REJECTED']),
+      remarks: z.string().optional(),
+    });
+    const { action, remarks } = schema.parse(req.body);
+    sendSuccess(
+      res,
+      procurementService.mdApproveOrRejectQuotation(String(req.params.id), action, remarks, req.user!),
+      `Quotation ${action === 'APPROVED' ? 'MD Approved' : 'Rejected'}`
+    );
+  })
+);
+
+router.post(
+  '/quotations/:id/attachment',
+  authenticate,
+  requirePermission('QUOTATION_MANAGE'),
+  uploadMiddleware.single('file'),
+  asyncHandler((req, res) => {
+    if (!req.file) {
+      throw new BadRequestError('Attachment file is required');
+    }
+    const replaceExisting = req.body.replace === 'true';
+    const result = procurementService.attachDocumentToQuotation(
+      String(req.params.id),
+      req.file,
+      replaceExisting,
+      req.user!
+    );
+    sendSuccess(res, result, 'Quotation document uploaded successfully', 201);
+  })
+);
+
+router.get(
+  '/attachments/:id/file',
+  authenticate,
+  asyncHandler((req, res) => {
+    const db = getDb();
+    const att = db.prepare('SELECT * FROM attachments WHERE id = ?').get(String(req.params.id)) as
+      | { file_name: string; stored_name: string; mime_type: string }
+      | undefined;
+    if (!att) throw new NotFoundError('Attachment not found');
+    const filePath = getUploadFilePath(att.stored_name);
+    if (!fs.existsSync(filePath)) throw new NotFoundError('Attachment file missing on server');
+    res.setHeader('Content-Type', att.mime_type);
+    res.setHeader('Content-Disposition', `inline; filename="${att.file_name}"`);
+    res.sendFile(filePath);
+  })
+);
+
+// ======================== PURCHASE ORDERS ========================
+
+router.get(
+  '/purchase-orders',
+  authenticate,
+  requirePermission('PO_MANAGE', 'PO_APPROVE', 'GRN_POST', 'PAYMENT_MANAGE', 'SHIPMENT_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, procurementService.listPurchaseOrders());
+  })
+);
+
+router.get(
+  '/purchase-orders/:id',
+  authenticate,
+  asyncHandler((req, res) => {
+    sendSuccess(res, procurementService.getPurchaseOrderDetail(String(req.params.id)));
+  })
+);
+
+router.post(
+  '/purchase-orders',
+  authenticate,
+  requirePermission('PO_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      poDate: z.string().min(10),
+      quotationId: z.string().optional(),
+      indentId: z.string().optional(),
+      supplierId: z.string().min(1),
+      currency: z.string().min(3),
+      incoterms: z.string().min(2),
+      deliveryTerms: z.string().min(2),
+      paymentTerms: z.string().min(2),
+      expectedDeliveryDate: z.string().min(10),
+      freightCharges: z.number().min(0),
+      otherCharges: z.number().min(0),
+      remarks: z.string().optional(),
+      items: z
+        .array(
+          z.object({
+            itemId: z.string().min(1),
+            orderedQty: z.number().positive(),
+            unitId: z.string().min(1),
+            unitPrice: z.number().min(0),
+          })
+        )
+        .min(1),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, procurementService.createPurchaseOrder(parsed, req.user!), 'Purchase Order created', 201);
+  })
+);
+
+router.post(
+  '/purchase-orders/:id/decision',
+  authenticate,
+  requirePermission('PO_APPROVE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      action: z.enum(['APPROVED', 'CANCELLED']),
+      remarks: z.string().optional(),
+    });
+    const { action, remarks } = schema.parse(req.body);
+    sendSuccess(res, procurementService.approvePurchaseOrder(String(req.params.id), action, remarks, req.user!), `Purchase Order ${action.toLowerCase()}`);
+  })
+);
+
+// ======================== PAYMENTS (LC / TT & RECEIVABLES) ========================
+
+router.get(
+  '/payments',
+  authenticate,
+  requirePermission('PAYMENT_MANAGE', 'PO_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, procurementService.listPayments());
+  })
+);
+
+router.post(
+  '/payments',
+  authenticate,
+  requirePermission('PAYMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      paymentDirection: z.enum(['SUPPLIER', 'CUSTOMER']),
+      poId: z.string().optional(),
+      supplierId: z.string().optional(),
+      customerId: z.string().optional(),
+      bankId: z.string().optional(),
+      paymentType: z.enum(['LC', 'TT', 'Advance', 'Balance', 'Customer Receipt', 'Others']),
+      currency: z.string().min(3),
+      amount: z.number().positive(),
+      lcNumber: z.string().optional(),
+      lcOpeningDate: z.string().optional(),
+      maturityDate: z.string().optional(),
+      paymentDate: z.string().min(10),
+      isAdvance: z.boolean().optional(),
+      status: z.enum(['Pending', 'In Progress', 'Completed']),
+      remarks: z.string().optional(),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, procurementService.createPayment(parsed, req.user!), 'Payment record saved', 201);
+  })
+);
+
+router.patch(
+  '/payments/:id/status',
+  authenticate,
+  requirePermission('PAYMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const { status } = z.object({ status: z.enum(['Pending', 'In Progress', 'Completed']) }).parse(req.body);
+    sendSuccess(res, procurementService.updatePaymentStatus(String(req.params.id), status, req.user!), 'Payment status updated');
+  })
+);
+
+// ======================== IMPORT SHIPMENTS ========================
+
+router.get(
+  '/shipments',
+  authenticate,
+  requirePermission('SHIPMENT_MANAGE', 'PO_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, procurementService.listShipments());
+  })
+);
+
+router.post(
+  '/shipments',
+  authenticate,
+  requirePermission('SHIPMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      poId: z.string().min(1),
+      freightForwarderId: z.string().min(1),
+      originRegion: z.enum(['India', 'Third Country']),
+      shippingLine: z.string().min(2),
+      pol: z.string().min(2),
+      pod: z.string().min(2),
+      containerNumber: z.string().optional(),
+      blAwbNumber: z.string().min(2),
+      etd: z.string().min(10),
+      eta: z.string().min(10),
+      actualDepartureDate: z.string().optional(),
+      actualArrivalDate: z.string().optional(),
+      customsClearanceStatus: z.enum(['Pending', 'In Process', 'Cleared']),
+      customsClearanceDate: z.string().optional(),
+      approxFreightNpr: z.number().min(0),
+      customsDutyNpr: z.number().min(0).optional(),
+      otherLandingCostNpr: z.number().min(0).optional(),
+      shipmentStatus: z.enum(['Booked', 'In Transit', 'Arrived at Port', 'Customs Clearance', 'Delivered']),
+      remarks: z.string().optional(),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, procurementService.createShipment(parsed, req.user!), 'Shipment created', 201);
+  })
+);
+
+router.patch(
+  '/shipments/:id',
+  authenticate,
+  requirePermission('SHIPMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(res, procurementService.updateShipment(String(req.params.id), req.body, req.user!), 'Shipment updated');
+  })
+);
+
+// ======================== TENDERS & TENDER TRACKING ========================
+
+router.get(
+  '/tenders',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, tenderService.listTenders());
+  })
+);
+
+router.post(
+  '/tenders',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      tenderNumber: z.string().min(2),
+      tenderName: z.string().min(2),
+      organizationName: z.string().min(2),
+      address: z.string().min(2),
+      contactInfo: z.string().min(2),
+      publicationDate: z.string().min(10),
+      submissionDeadline: z.string().min(10),
+      bidSecurityAmount: z.number().min(0),
+      bidSecurityStatus: z.enum(['Pending', 'Submitted', 'Released', 'Forfeited']),
+      tenderResult: z.enum(['Pending', 'Win', 'Lose']),
+      remarks: z.string().optional(),
+      items: z
+        .array(
+          z.object({
+            itemId: z.string().optional(),
+            itemName: z.string().min(1),
+            unitName: z.string().min(1),
+            quantity: z.number().positive(),
+            rate: z.number().min(0),
+          })
+        )
+        .min(1),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, tenderService.createTender(parsed, req.user!), 'Tender registered', 201);
+  })
+);
+
+router.patch(
+  '/tenders/:id/result',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      tenderResult: z.enum(['Pending', 'Win', 'Lose']),
+      bidSecurityStatus: z.enum(['Pending', 'Submitted', 'Released', 'Forfeited']).optional(),
+      remarks: z.string().optional(),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, tenderService.updateTenderResult(String(req.params.id), parsed, req.user!), 'Tender result updated');
+  })
+);
+
+router.get(
+  '/tender-tracking',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, tenderService.listTenderTracking());
+  })
+);
+
+router.patch(
+  '/tender-tracking/:id',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(res, tenderService.updateTenderTracking(String(req.params.id), req.body, req.user!), 'Tender tracking updated');
+  })
+);
+
+// ======================== ITEMS, WAREHOUSES, CUSTOMERS ========================
+
+router.get(
+  '/items',
+  authenticate,
+  asyncHandler((_req, res) => {
+    sendSuccess(res, masterAdminService.listItemsWithConversions());
+  })
+);
+
+router.post(
+  '/items',
+  authenticate,
+  requirePermission('ITEM_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      id: z.string().optional(),
+      itemCode: z.string().min(2),
+      itemName: z.string().min(2),
+      categoryId: z.string().min(1),
+      unitId: z.string().min(1),
+      hsnCode: z.string().optional(),
+      reorderLevel: z.number().min(0),
+      standardRate: z.number().min(0),
+      description: z.string().optional(),
+      conversion: z
+        .object({
+          fromUnitId: z.string().min(1),
+          toUnitId: z.string().min(1),
+          factor: z.number().positive(),
+          description: z.string().optional(),
+        })
+        .optional(),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(res, masterAdminService.upsertItem(parsed, req.user!), 'Item saved successfully', 201);
+  })
+);
+
+router.post(
+  '/items/bulk-import',
+  authenticate,
+  requirePermission('ITEM_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      rows: z
+        .array(
+          z.object({
+            itemCode: z.string(),
+            hsnCode: z.string().optional(),
+            itemName: z.string(),
+            category: z.string(),
+            baseUnit: z.string(),
+            conversionUnit: z.string().optional(),
+            conversionQty: z.union([z.number(), z.string()]).optional(),
+            reorderLevel: z.union([z.number(), z.string()]).optional(),
+          })
+        )
+        .min(1),
+    });
+    const parsed = schema.parse(req.body);
+    const result = masterAdminService.bulkImportItems(parsed.rows, req.user!);
+    sendSuccess(
+      res,
+      result,
+      `Imported ${result.importedCount} new, updated ${result.updatedCount} existing item(s)`,
+      201
+    );
+  })
+);
+
+router.get(
+  '/warehouses',
+  authenticate,
+  asyncHandler((_req, res) => {
+    sendSuccess(res, masterAdminService.listWarehousesWithStats());
+  })
+);
+
+router.post(
+  '/warehouses',
+  authenticate,
+  requirePermission('ITEM_MANAGE', 'USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      id: z.string().optional(),
+      code: z.string().min(2),
+      name: z.string().min(2),
+      location: z.string().min(2),
+      managerName: z.string().optional(),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(
+      res,
+      masterAdminService.createWarehouse(parsed, req.user!),
+      parsed.id ? 'Warehouse updated' : 'Warehouse created',
+      201
+    );
+  })
+);
+
+router.post(
+  '/customers',
+  authenticate,
+  requirePermission('DISPATCH_MANAGE', 'USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      code: z.string().min(2),
+      name: z.string().min(2),
+      panVatNumber: z.string().optional(),
+      contactPerson: z.string().min(2),
+      phone: z.string().min(5),
+      email: z.string().optional(),
+      address: z.string().min(2),
+    });
+    sendSuccess(res, masterAdminService.createCustomer(schema.parse(req.body), req.user!), 'Customer created', 201);
+  })
+);
+
+// ======================== INVENTORY BALANCES & LEDGER ========================
+
+router.get(
+  '/inventory/balances',
+  authenticate,
+  requirePermission('INVENTORY_VIEW'),
+  asyncHandler((req, res) => {
+    const db = getDb();
+    const data = inventoryService.getStockBalances({
+      db,
+      warehouseId: typeof req.query.warehouseId === 'string' ? req.query.warehouseId : undefined,
+      categoryType: typeof req.query.categoryType === 'string' ? req.query.categoryType : undefined,
+      lowStockOnly: req.query.lowStockOnly === 'true',
+      search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      uomFilter: typeof req.query.uomFilter === 'string' ? req.query.uomFilter : undefined,
+    });
+    sendSuccess(res, data);
+  })
+);
+
+router.get(
+  '/inventory/ledger',
+  authenticate,
+  requirePermission('INVENTORY_VIEW'),
+  asyncHandler((req, res) => {
+    const db = getDb();
+    const data = inventoryService.getInventoryLedger({
+      db,
+      itemId: typeof req.query.itemId === 'string' ? req.query.itemId : undefined,
+      warehouseId: typeof req.query.warehouseId === 'string' ? req.query.warehouseId : undefined,
+      dateFrom: typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined,
+      dateTo: typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined,
+      txnType: typeof req.query.txnType === 'string' ? req.query.txnType : undefined,
+    });
+    sendSuccess(res, data);
+  })
+);
+
+router.get(
+  '/inventory/item/:itemId',
+  authenticate,
+  requirePermission('INVENTORY_VIEW'),
+  asyncHandler((req, res) => {
+    const db = getDb();
+    const data = inventoryService.getIndividualItemLedger({
+      db,
+      itemId: String(req.params.itemId),
+      warehouseId: typeof req.query.warehouseId === 'string' ? req.query.warehouseId : undefined,
+      dateFrom: typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined,
+      dateTo: typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined,
+    });
+    sendSuccess(res, data);
+  })
+);
+
+router.get(
+  '/inventory/default-rate/:itemId',
+  authenticate,
+  requirePermission('INVENTORY_VIEW', 'GRN_POST', 'ITEM_MANAGE', 'PRODUCTION_MANAGE'),
+  asyncHandler((req, res) => {
+    const db = getDb();
+    const warehouseId = typeof req.query.warehouseId === 'string' ? req.query.warehouseId : undefined;
+    const rate = inventoryService.getLatestGrnOrOpeningRate(db, String(req.params.itemId), warehouseId);
+    sendSuccess(res, { itemId: String(req.params.itemId), defaultRate: rate });
+  })
+);
+
+router.post(
+  '/inventory/adjustment',
+  authenticate,
+  requirePermission('GRN_POST', 'ITEM_MANAGE', 'PRODUCTION_MANAGE', 'INVENTORY_VIEW'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      adjustmentDate: z.string().min(10),
+      itemId: z.string().min(1),
+      warehouseId: z.string().min(1),
+      direction: z.enum(['IN', 'OUT']),
+      quantity: z.number().positive(),
+      unitRate: z.number().min(0).optional(),
+      batchNumber: z.string().optional(),
+      remarks: z.string().min(1),
+    });
+    const parsed = schema.parse(req.body);
+    const result = withTransaction((txDb) => inventoryService.postInventoryAdjustment(txDb, parsed, req.user!));
+    sendSuccess(res, result, 'Inventory adjustment posted successfully', 201);
+  })
+);
+
+// ======================== BOM ========================
+
+router.get(
+  '/bom',
+  authenticate,
+  requirePermission('BOM_MANAGE', 'PRODUCTION_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, operationsService.listBoms());
+  })
+);
+
+router.post(
+  '/bom',
+  authenticate,
+  requirePermission('BOM_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      bomName: z.string().min(2),
+      finishedItemId: z.string().min(1),
+      notes: z.string().optional(),
+      inputs: z.array(z.object({ itemId: z.string().min(1), quantity: z.number().positive(), rate: z.number().min(0) })).min(1),
+      outputs: z.array(z.object({ itemId: z.string().min(1), quantity: z.number().positive(), rate: z.number().min(0) })).min(1),
+    });
+    sendSuccess(res, operationsService.createBom(schema.parse(req.body), req.user!), 'BOM created successfully', 201);
+  })
+);
+
+// ======================== PRODUCTION ========================
+
+router.get(
+  '/production',
+  authenticate,
+  requirePermission('PRODUCTION_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, operationsService.listProductionOrders());
+  })
+);
+
+router.post(
+  '/production',
+  authenticate,
+  requirePermission('PRODUCTION_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      bomId: z.string().min(1),
+      warehouseId: z.string().min(1),
+      plannedDate: z.string().min(10),
+      plannedQty: z.number().positive(),
+      batchNumber: z.string().min(2),
+      remarks: z.string().optional(),
+    });
+    sendSuccess(res, operationsService.createProductionOrder(schema.parse(req.body), req.user!), 'Production order planned', 201);
+  })
+);
+
+router.post(
+  '/production/:id/issue',
+  authenticate,
+  requirePermission('PRODUCTION_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      issueDate: z.string().min(10),
+      sourceWarehouseId: z.string().min(1),
+      items: z
+        .array(
+          z.object({
+            itemId: z.string().min(1),
+            quantity: z.number().positive(),
+            wastageQty: z.number().min(0).optional(),
+            batchNumber: z.string().optional(),
+          })
+        )
+        .min(1),
+    });
+    sendSuccess(
+      res,
+      operationsService.issueProductionMaterials(String(req.params.id), schema.parse(req.body), req.user!),
+      'Production materials issued & deducted from inventory'
+    );
+  })
+);
+
+router.post(
+  '/production/:id/receipt',
+  authenticate,
+  requirePermission('PRODUCTION_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      receiptDate: z.string().min(10),
+      targetWarehouseId: z.string().min(1),
+      producedQty: z.number().positive(),
+      rejectedQty: z.number().min(0),
+      wastageQty: z.number().min(0),
+      packingCostPerUnit: z.number().min(0).optional(),
+      electricityCostPerUnit: z.number().min(0).optional(),
+      transportCostPerUnit: z.number().min(0).optional(),
+      batchNumber: z.string().optional(),
+    });
+    sendSuccess(
+      res,
+      operationsService.completeProductionReceipt(String(req.params.id), schema.parse(req.body), req.user!),
+      'Production completed & finished goods added to inventory'
+    );
+  })
+);
+
+// ======================== GRN ========================
+
+router.get(
+  '/grn',
+  authenticate,
+  requirePermission('GRN_POST', 'INVENTORY_VIEW'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, operationsService.listGrns());
+  })
+);
+
+router.post(
+  '/grn',
+  authenticate,
+  requirePermission('GRN_POST'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      grnDate: z.string().min(10),
+      poId: z.string().min(1),
+      warehouseId: z.string().min(1),
+      invoiceNumber: z.string().min(1),
+      invoiceDate: z.string().min(10),
+      remarks: z.string().optional(),
+      items: z
+        .array(
+          z.object({
+            poItemId: z.string().min(1),
+            quantity: z.number().positive(),
+            batchNumber: z.string().min(1),
+            storageLocation: z.string().min(1),
+            manufacturingDate: z.string().optional(),
+            expiryDate: z.string().optional(),
+          })
+        )
+        .min(1),
+    });
+    sendSuccess(res, operationsService.createAndPostGrn(schema.parse(req.body), req.user!), 'GRN posted & inventory updated', 201);
+  })
+);
+
+// ======================== DISPATCH ========================
+
+router.get(
+  '/dispatch',
+  authenticate,
+  requirePermission('DISPATCH_MANAGE', 'INVENTORY_VIEW'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, operationsService.listDispatches());
+  })
+);
+
+router.post(
+  '/dispatch',
+  authenticate,
+  requirePermission('DISPATCH_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      dispatchDate: z.string().min(10),
+      customerId: z.string().min(1),
+      warehouseId: z.string().min(1),
+      vehicleNumber: z.string().min(2),
+      driverName: z.string().min(2),
+      driverPhone: z.string().min(5),
+      deliveryChallanNumber: z.string().optional(),
+      remarks: z.string().optional(),
+      items: z
+        .array(
+          z.object({
+            itemId: z.string().min(1),
+            quantity: z.number().positive(),
+            unitRate: z.number().min(0).optional(),
+            batchNumber: z.string().optional(),
+          })
+        )
+        .min(1),
+    });
+    sendSuccess(
+      res,
+      operationsService.createAndConfirmDispatch(schema.parse(req.body), req.user!),
+      'Dispatch confirmed & finished goods stock deducted',
+      201
+    );
+  })
+);
+
+// ======================== REPORTS ========================
+
+router.get(
+  '/reports/:type',
+  authenticate,
+  requirePermission('REPORT_VIEW'),
+  asyncHandler((req, res) => {
+    const data = dashboardReportService.generateReport(String(req.params.type), {
+      dateFrom: typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined,
+      dateTo: typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined,
+      itemId: typeof req.query.itemId === 'string' ? req.query.itemId : undefined,
+      supplierId: typeof req.query.supplierId === 'string' ? req.query.supplierId : undefined,
+      categoryType: typeof req.query.categoryType === 'string' ? req.query.categoryType : undefined,
+      warehouseId: typeof req.query.warehouseId === 'string' ? req.query.warehouseId : undefined,
+    });
+    sendSuccess(res, data);
+  })
+);
+
+// ======================== USERS, ROLES, SETTINGS & AUDIT ========================
+
+router.get(
+  '/users',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, masterAdminService.listUsersAndRoles());
+  })
+);
+
+router.post(
+  '/users',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      username: z.string().min(3),
+      email: z.string().email(),
+      fullName: z.string().min(2),
+      password: z.string().min(6),
+      departmentId: z.string().optional(),
+      phone: z.string().optional(),
+      roleId: z.string().min(1),
+    });
+    sendSuccess(res, masterAdminService.createUser(schema.parse(req.body), req.user!), 'User created successfully', 201);
+  })
+);
+
+router.patch(
+  '/users/:id/status',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
+    sendSuccess(res, masterAdminService.toggleUserActive(String(req.params.id), isActive, req.user!), 'User status updated');
+  })
+);
+
+router.patch(
+  '/settings/exchange-rates/:currency',
+  authenticate,
+  requirePermission('USER_ADMIN', 'PAYMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const { rateToNpr } = z.object({ rateToNpr: z.number().positive() }).parse(req.body);
+    sendSuccess(
+      res,
+      masterAdminService.updateExchangeRate(String(req.params.currency).toUpperCase(), rateToNpr, req.user!),
+      'Exchange rate updated'
+    );
+  })
+);
+
+router.get(
+  '/audit-logs',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, masterAdminService.listAuditLogs());
+  })
+);
+
+export default router;
