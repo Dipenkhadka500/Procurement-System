@@ -231,8 +231,8 @@ export const QuotationsPage: React.FC = () => {
       sortValue: (q) => q.quotation_number,
       render: (q) => (
         <div>
-          <span className="block font-mono text-xs font-semibold text-slate-900">{q.quotation_number}</span>
-          <span className="block font-mono text-[11px] text-slate-500">Ref: {q.indent_number}</span>
+          <span className="block font-mono text-xs font-semibold text-slate-900 dark:text-white">{q.quotation_number}</span>
+          <span className="block font-mono text-[11px] text-slate-500 dark:text-[#e2ebe6]">Ref: {q.indent_number}</span>
         </div>
       ),
     },
@@ -241,8 +241,8 @@ export const QuotationsPage: React.FC = () => {
       header: 'Supplier & Terms',
       render: (q) => (
         <div>
-          <span className="block font-medium text-slate-900">{q.supplier_name}</span>
-          <span className="block text-xs text-slate-500">
+          <span className="block font-medium text-slate-900 dark:text-white">{q.supplier_name}</span>
+          <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">
             {q.incoterms} · Valid until {formatDate(q.validity_date)}
           </span>
         </div>
@@ -256,8 +256,8 @@ export const QuotationsPage: React.FC = () => {
       sortValue: (q) => q.total_amount_npr,
       render: (q) => (
         <div className="text-right font-mono text-xs">
-          <span className="block font-semibold text-slate-900">{formatCurrency(q.total_amount, q.currency)}</span>
-          <span className="block text-slate-500">{formatCurrency(q.total_amount_npr)}</span>
+          <span className="block font-semibold text-slate-900 dark:text-white">{formatCurrency(q.total_amount, q.currency)}</span>
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">{formatCurrency(q.total_amount_npr)}</span>
         </div>
       ),
     },
@@ -277,12 +277,12 @@ export const QuotationsPage: React.FC = () => {
                     mime: q.attachments[0].mime_type,
                   })
                 }
-                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-[#f1f5f3] dark:hover:bg-[#1f4437]"
               >
-                <Eye className="h-3.5 w-3.5 text-cyan-600" /> Preview
+                <Eye className="h-3.5 w-3.5 text-emerald-600 dark:text-green-300" /> Preview
               </button>
               {hasPermission('QUOTATION_MANAGE') && (
-                <label className="cursor-pointer rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50">
+                <label className="cursor-pointer rounded border border-[#d8e2dc] px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#e2ebe6] dark:hover:bg-[#19382d]">
                   Replace
                   <input
                     type="file"
@@ -298,7 +298,7 @@ export const QuotationsPage: React.FC = () => {
             </>
           ) : (
             hasPermission('QUOTATION_MANAGE') && (
-              <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-dashed border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:border-cyan-600 hover:text-cyan-700">
+              <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-dashed border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:border-emerald-600 hover:text-emerald-700 dark:border-[#2b5747] dark:text-[#e2ebe6]">
                 <Upload className="h-3.5 w-3.5" /> Upload PI
                 <input
                   type="file"
@@ -331,14 +331,14 @@ export const QuotationsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleMdDecision(q, 'APPROVED')}
-                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
               >
                 <Check className="h-3.5 w-3.5" /> MD Approve
               </button>
               <button
                 type="button"
                 onClick={() => handleMdDecision(q, 'REJECTED')}
-                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300"
               >
                 <X className="h-3.5 w-3.5" /> Reject
               </button>
@@ -348,16 +348,16 @@ export const QuotationsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => handleConvertToPo(q)}
-              className="inline-flex items-center gap-1 rounded bg-[#0B192C] px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1 rounded bg-[#0d2b22] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
-              <ShoppingCart className="h-3.5 w-3.5 text-cyan-400" /> Generate PO
+              <ShoppingCart className="h-3.5 w-3.5 text-emerald-400" /> Generate PO
             </button>
           )}
           <button
             type="button"
             onClick={() => exportSingleQuote(q, 'excel')}
             title="Export Quotation Voucher Excel"
-            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+            className="rounded border border-[#d8e2dc] p-1 text-emerald-700 hover:bg-emerald-50 dark:border-[#1f4236] dark:text-green-300 dark:hover:bg-emerald-950/60"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
           </button>
@@ -365,7 +365,7 @@ export const QuotationsPage: React.FC = () => {
             type="button"
             onClick={() => exportSingleQuote(q, 'pdf')}
             title="Export Quotation Voucher PDF"
-            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+            className="rounded border border-[#d8e2dc] p-1 text-red-700 hover:bg-red-50 dark:border-[#1f4236] dark:text-red-300 dark:hover:bg-red-950/60"
           >
             <FileText className="h-3.5 w-3.5" />
           </button>
@@ -381,12 +381,12 @@ export const QuotationsPage: React.FC = () => {
         description="Compare multi-supplier quotes against purchase indents, preview attached PIs, and convert MD-approved quotes into POs."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
-              <Scale className="h-4 w-4 text-cyan-600" />
+            <div className="flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-white px-2.5 py-1.5 text-xs dark:border-[#1f4236] dark:bg-[#0f221b]">
+              <Scale className="h-4 w-4 text-emerald-600 dark:text-green-300" />
               <select
                 value={compareIndentId}
                 onChange={(e) => setCompareIndentId(e.target.value)}
-                className="bg-transparent font-medium text-slate-700 focus:outline-none"
+                className="bg-transparent font-medium text-slate-700 focus:outline-none dark:text-[#f1f5f3]"
               >
                 <option value="">Compare by Indent...</option>
                 {Array.from(new Map(rows.map((r) => [r.indent_id, r.indent_number])).entries()).map(([id, num]) => (
@@ -400,7 +400,7 @@ export const QuotationsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
               >
                 <Plus className="h-4 w-4" />
                 Add Quotation
@@ -411,15 +411,15 @@ export const QuotationsPage: React.FC = () => {
       />
 
       {compareIndentId && comparisonQuotes.length > 0 && (
-        <div className="mb-5 rounded-xl border border-cyan-200 bg-white p-4">
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-white p-4 dark:border-emerald-800/70 dark:bg-[#0f221b]">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Item-Wise Supplier Price Comparison ({comparisonQuotes[0].indent_number})
             </h3>
             <button
               type="button"
               onClick={() => setCompareIndentId('')}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800"
+              className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-[#e2ebe6]"
             >
               Close Comparison
             </button>
@@ -427,7 +427,7 @@ export const QuotationsPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <tr className="border-b border-[#d8e2dc] bg-slate-50 text-slate-600 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-[#e2ebe6]">
                   <th className="px-3 py-2 text-left">Supplier</th>
                   <th className="px-3 py-2 text-left">Quotation #</th>
                   <th className="px-3 py-2 text-left">Item Breakdown</th>
@@ -436,10 +436,10 @@ export const QuotationsPage: React.FC = () => {
                   <th className="px-3 py-2 text-right">Rank</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#eef3f0] dark:divide-[#1a382d]">
                 {comparisonQuotes.map((cq, idx) => (
                   <tr key={cq.id} className={idx === 0 ? 'bg-emerald-50/40' : ''}>
-                    <td className="px-3 py-2 font-medium text-slate-900">{cq.supplier_name}</td>
+                    <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">{cq.supplier_name}</td>
                     <td className="px-3 py-2 font-mono">{cq.quotation_number}</td>
                     <td className="px-3 py-2">
                       {cq.items.map((it) => (
@@ -451,14 +451,14 @@ export const QuotationsPage: React.FC = () => {
                     <td className="px-3 py-2 text-right font-mono">
                       {formatCurrency(cq.freight_charges + cq.other_charges, cq.currency)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
+                    <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900 dark:text-white">
                       {formatCurrency(cq.total_amount_npr)}
                     </td>
                     <td className="px-3 py-2 text-right font-semibold">
                       {idx === 0 ? (
-                        <span className="text-emerald-700">L1 Lowest</span>
+                        <span className="text-emerald-700 dark:text-green-300">L1 Lowest</span>
                       ) : (
-                        <span className="text-slate-500">L{idx + 1}</span>
+                        <span className="text-slate-500 dark:text-[#e2ebe6]">L{idx + 1}</span>
                       )}
                     </td>
                   </tr>
@@ -501,12 +501,12 @@ export const QuotationsPage: React.FC = () => {
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Linked Purchase Indent</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Linked Purchase Indent</label>
               <select
                 required
                 value={form.indentId}
                 onChange={(e) => handleIndentSelect(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               >
                 <option value="">Select Approved Indent...</option>
                 {indents.map((ind) => (
@@ -517,7 +517,7 @@ export const QuotationsPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Supplier</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Supplier</label>
               <select
                 required
                 value={form.supplierId}
@@ -525,7 +525,7 @@ export const QuotationsPage: React.FC = () => {
                   const sup = master?.suppliers.find((s) => s.id === e.target.value);
                   setForm({ ...form, supplierId: e.target.value, currency: sup?.currency || 'NPR' });
                 }}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               >
                 <option value="">Select Supplier...</option>
                 {master?.suppliers.map((s) => (
@@ -536,16 +536,16 @@ export const QuotationsPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Quotation Date</label>
-              <input type="date" required value={form.quotationDate} onChange={(e) => setForm({ ...form, quotationDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Quotation Date</label>
+              <input type="date" required value={form.quotationDate} onChange={(e) => setForm({ ...form, quotationDate: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Validity Date</label>
-              <input type="date" required value={form.validityDate} onChange={(e) => setForm({ ...form, validityDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Validity Date</label>
+              <input type="date" required value={form.validityDate} onChange={(e) => setForm({ ...form, validityDate: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Currency</label>
-              <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Currency</label>
+              <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]">
                 <option value="NPR">NPR</option>
                 <option value="INR">INR</option>
                 <option value="USD">USD</option>
@@ -554,28 +554,28 @@ export const QuotationsPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Incoterms</label>
-              <input type="text" required value={form.incoterms} onChange={(e) => setForm({ ...form, incoterms: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Incoterms</label>
+              <input type="text" required value={form.incoterms} onChange={(e) => setForm({ ...form, incoterms: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Freight Charges</label>
-              <input type="number" min="0" step="any" value={form.freightCharges} onChange={(e) => setForm({ ...form, freightCharges: Number(e.target.value) })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Freight Charges</label>
+              <input type="number" min="0" step="any" value={form.freightCharges} onChange={(e) => setForm({ ...form, freightCharges: Number(e.target.value) })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm tabular-nums dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Other Charges</label>
-              <input type="number" min="0" step="any" value={form.otherCharges} onChange={(e) => setForm({ ...form, otherCharges: Number(e.target.value) })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Other Charges</label>
+              <input type="number" min="0" step="any" value={form.otherCharges} onChange={(e) => setForm({ ...form, otherCharges: Number(e.target.value) })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm tabular-nums dark:border-[#1f4236]" />
             </div>
           </div>
 
           {items.length > 0 && (
-            <div className="rounded-lg border border-slate-200 p-3.5">
-              <p className="mb-2 text-xs font-semibold text-slate-700">Quoted Item Rates ({form.currency})</p>
+            <div className="rounded-lg border border-[#d8e2dc] p-3.5 dark:border-[#1f4236]">
+              <p className="mb-2 text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Quoted Item Rates ({form.currency})</p>
               <div className="space-y-2">
                 {items.map((line, idx) => {
                   const itemMeta = master?.items.find((m) => m.id === line.itemId);
                   return (
                     <div key={idx} className="grid grid-cols-12 items-center gap-2 text-xs">
-                      <span className="col-span-5 font-medium text-slate-800">
+                      <span className="col-span-5 font-medium text-slate-800 dark:text-white">
                         {itemMeta?.item_code} — {itemMeta?.item_name}
                       </span>
                       <input
@@ -588,7 +588,7 @@ export const QuotationsPage: React.FC = () => {
                           copy[idx].quantity = Number(e.target.value);
                           setItems(copy);
                         }}
-                        className="col-span-3 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                        className="col-span-3 rounded border border-[#d8e2dc] px-2 py-1.5 tabular-nums dark:border-[#1f4236]"
                       />
                       <input
                         type="number"
@@ -602,12 +602,12 @@ export const QuotationsPage: React.FC = () => {
                           copy[idx].unitPrice = Number(e.target.value);
                           setItems(copy);
                         }}
-                        className="col-span-3 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                        className="col-span-3 rounded border border-[#d8e2dc] px-2 py-1.5 tabular-nums dark:border-[#1f4236]"
                       />
                       <button
                         type="button"
                         onClick={() => setItems(items.filter((_, i) => i !== idx))}
-                        className="col-span-1 text-slate-400 hover:text-red-600"
+                        className="col-span-1 text-slate-400 hover:text-red-600 dark:text-orange-200"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -619,8 +619,8 @@ export const QuotationsPage: React.FC = () => {
           )}
 
           <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Save Quotation</button>
+            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]">Cancel</button>
+            <button type="submit" className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600">Save Quotation</button>
           </div>
         </form>
       </Modal>
@@ -633,7 +633,7 @@ export const QuotationsPage: React.FC = () => {
         maxWidthClass="max-w-4xl"
       >
         {previewAttachment && (
-          <div className="h-[70vh] w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+          <div className="h-[70vh] w-full overflow-hidden rounded-lg border border-[#d8e2dc] bg-slate-100 dark:border-[#1f4236] dark:bg-[#19382d]">
             {previewAttachment.mime.startsWith('image/') ? (
               <img
                 src={`/api/attachments/${previewAttachment.id}/file?token=${encodeURIComponent(getStoredToken() || '')}`}

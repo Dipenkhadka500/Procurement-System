@@ -1,7 +1,7 @@
 {
-  "name": "dipen-system-desktop",
+  "name": "yantra-desktop",
   "version": "1.0.0",
-  "description": "DIPEN SYSTEM — Enterprise Manufacturing ERP (Windows Desktop Edition)",
+  "description": "Yantra — Enterprise Manufacturing ERP (Windows Desktop Edition)",
   "main": "main.cjs",
   "author": "Birat Healthcare Industries Pvt. Ltd",
   "license": "UNLICENSED",

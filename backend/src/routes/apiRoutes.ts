@@ -920,20 +920,65 @@ router.get(
   })
 );
 
+router.get(
+  '/bom/item-fifo-rates',
+  authenticate,
+  requirePermission('BOM_MANAGE', 'PRODUCTION_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, operationsService.getBomItemFifoRates());
+  })
+);
+
+const bomOptionalSpecSchema = z
+  .union([z.string(), z.number()])
+  .optional()
+  .nullable()
+  .transform((v) => {
+    if (v === null || v === undefined) return null;
+    const trimmed = String(v).trim();
+    return trimmed === '' ? null : trimmed;
+  });
+
+const bomLineSchema = z.object({
+  itemId: z.string().min(1),
+  quantity: z.number().positive(),
+  rate: z.number().min(0),
+  specWidth: bomOptionalSpecSchema,
+  specLength: bomOptionalSpecSchema,
+  specGsm: bomOptionalSpecSchema,
+  rateSource: z.enum(['FIFO', 'MANUAL']).optional().default('FIFO'),
+  overheadPerUnit: z.number().min(0).optional().default(0),
+  actualQty: z.number().positive().optional().nullable(),
+});
+
+const bomPayloadSchema = z.object({
+  bomType: z.enum(['WIP', 'FG']).optional().default('FG'),
+  bomName: z.string().min(2),
+  finishedItemId: z.string().min(1),
+  notes: z.string().optional(),
+  inputs: z.array(bomLineSchema).min(1),
+  outputs: z.array(bomLineSchema).min(1),
+});
+
 router.post(
   '/bom',
   authenticate,
   requirePermission('BOM_MANAGE'),
   asyncHandler((req, res) => {
-    const schema = z.object({
-      bomType: z.enum(['WIP', 'FG']).optional().default('FG'),
-      bomName: z.string().min(2),
-      finishedItemId: z.string().min(1),
-      notes: z.string().optional(),
-      inputs: z.array(z.object({ itemId: z.string().min(1), quantity: z.number().positive(), rate: z.number().min(0) })).min(1),
-      outputs: z.array(z.object({ itemId: z.string().min(1), quantity: z.number().positive(), rate: z.number().min(0) })).min(1),
-    });
-    sendSuccess(res, operationsService.createBom(schema.parse(req.body), req.user!), 'BOM created successfully', 201);
+    sendSuccess(res, operationsService.createBom(bomPayloadSchema.parse(req.body), req.user!), 'BOM created successfully', 201);
+  })
+);
+
+router.patch(
+  '/bom/:id',
+  authenticate,
+  requirePermission('BOM_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(
+      res,
+      operationsService.updateBom(String(req.params.id), bomPayloadSchema.parse(req.body), req.user!),
+      'BOM updated successfully'
+    );
   })
 );
 
@@ -980,6 +1025,8 @@ router.post(
             quantity: z.number().positive(),
             wastageQty: z.number().min(0).optional(),
             batchNumber: z.string().optional(),
+            unitRate: z.number().min(0).optional(),
+            rateSource: z.enum(['FIFO', 'MANUAL']).optional(),
           })
         )
         .min(1),

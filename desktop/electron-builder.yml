@@ -1,5 +1,5 @@
 appId: com.dipensystem.erp
-productName: DIPEN SYSTEM
+productName: Yantra
 copyright: Copyright © 2026 Birat Healthcare Industries Pvt. Ltd
 directories:
   output: release
@@ -24,14 +24,14 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: DIPEN-SYSTEM-Setup-${version}.exe
+  artifactName: Yantra-Setup-${version}.exe
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: DIPEN SYSTEM
+  shortcutName: Yantra
   installerIcon: icon.ico
   uninstallerIcon: icon.ico
   installerHeaderIcon: icon.ico

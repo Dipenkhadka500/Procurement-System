@@ -127,6 +127,144 @@ export function getLatestGrnOrOpeningRate(
   return itemRow?.standard_rate || 0;
 }
 
+export interface ItemFifoRateInfo {
+  fifoRate: number;
+  source: 'FIFO_LAYER' | 'LAST_GRN' | 'OPENING' | 'STANDARD';
+  availableQty: number;
+  batchNumber: string | null;
+  layerDate: string | null;
+}
+
+export function getItemFifoRateMap(db: Database.Database): Record<string, ItemFifoRateInfo> {
+  const result: Record<string, ItemFifoRateInfo> = {};
+
+  // 1. Fetch all items for base standard_rate fallback
+  const items = db
+    .prepare('SELECT id, standard_rate FROM items')
+    .all() as Array<{ id: string; standard_rate: number }>;
+
+  // 2. Oldest remaining FIFO cost layers per item (OPENING / GRN_RECEIPT)
+  const layers = db
+    .prepare(
+      `SELECT item_id, remaining_qty, unit_cost_npr, batch_number, layer_date, created_at
+       FROM inventory_cost_layers
+       WHERE remaining_qty > 0 AND source_type IN ('OPENING', 'GRN_RECEIPT')
+       ORDER BY item_id ASC, layer_date ASC, created_at ASC`
+    )
+    .all() as Array<{
+    item_id: string;
+    remaining_qty: number;
+    unit_cost_npr: number;
+    batch_number: string | null;
+    layer_date: string;
+  }>;
+
+  const layerByItem = new Map<
+    string,
+    { availableQty: number; oldestRate: number; batchNumber: string | null; layerDate: string | null }
+  >();
+  for (const l of layers) {
+    const existing = layerByItem.get(l.item_id);
+    if (!existing) {
+      layerByItem.set(l.item_id, {
+        availableQty: Number(l.remaining_qty || 0),
+        oldestRate: Number(l.unit_cost_npr || 0),
+        batchNumber: l.batch_number || null,
+        layerDate: l.layer_date || null,
+      });
+    } else {
+      existing.availableQty += Number(l.remaining_qty || 0);
+      if (existing.oldestRate <= 0 && l.unit_cost_npr > 0) {
+        existing.oldestRate = Number(l.unit_cost_npr);
+        existing.batchNumber = l.batch_number || null;
+        existing.layerDate = l.layer_date || null;
+      }
+    }
+  }
+
+  // 3. Latest GRN_RECEIPT rate fallback
+  const grnRows = db
+    .prepare(
+      `SELECT item_id, unit_rate, txn_date, batch_number
+       FROM inventory_transactions
+       WHERE txn_type = 'GRN_RECEIPT' AND unit_rate > 0
+       ORDER BY txn_date DESC, created_at DESC`
+    )
+    .all() as Array<{ item_id: string; unit_rate: number; txn_date: string; batch_number: string | null }>;
+
+  const lastGrnMap = new Map<string, { rate: number; date: string; batch: string | null }>();
+  for (const r of grnRows) {
+    if (!lastGrnMap.has(r.item_id)) {
+      lastGrnMap.set(r.item_id, { rate: Number(r.unit_rate), date: r.txn_date, batch: r.batch_number });
+    }
+  }
+
+  // 4. Latest OPENING rate fallback
+  const openRows = db
+    .prepare(
+      `SELECT item_id, unit_rate, txn_date, batch_number
+       FROM inventory_transactions
+       WHERE txn_type = 'OPENING' AND unit_rate > 0
+       ORDER BY txn_date DESC, created_at DESC`
+    )
+    .all() as Array<{ item_id: string; unit_rate: number; txn_date: string; batch_number: string | null }>;
+
+  const openMap = new Map<string, { rate: number; date: string; batch: string | null }>();
+  for (const r of openRows) {
+    if (!openMap.has(r.item_id)) {
+      openMap.set(r.item_id, { rate: Number(r.unit_rate), date: r.txn_date, batch: r.batch_number });
+    }
+  }
+
+  for (const item of items) {
+    const layer = layerByItem.get(item.id);
+    if (layer && layer.oldestRate > 0) {
+      result[item.id] = {
+        fifoRate: Number(layer.oldestRate.toFixed(4)),
+        source: 'FIFO_LAYER',
+        availableQty: Number(layer.availableQty.toFixed(4)),
+        batchNumber: layer.batchNumber,
+        layerDate: layer.layerDate,
+      };
+      continue;
+    }
+
+    const lastGrn = lastGrnMap.get(item.id);
+    if (lastGrn && lastGrn.rate > 0) {
+      result[item.id] = {
+        fifoRate: Number(lastGrn.rate.toFixed(4)),
+        source: 'LAST_GRN',
+        availableQty: Number((layer?.availableQty || 0).toFixed(4)),
+        batchNumber: lastGrn.batch,
+        layerDate: lastGrn.date,
+      };
+      continue;
+    }
+
+    const open = openMap.get(item.id);
+    if (open && open.rate > 0) {
+      result[item.id] = {
+        fifoRate: Number(open.rate.toFixed(4)),
+        source: 'OPENING',
+        availableQty: Number((layer?.availableQty || 0).toFixed(4)),
+        batchNumber: open.batch,
+        layerDate: open.date,
+      };
+      continue;
+    }
+
+    result[item.id] = {
+      fifoRate: Number((item.standard_rate || 0).toFixed(4)),
+      source: 'STANDARD',
+      availableQty: Number((layer?.availableQty || 0).toFixed(4)),
+      batchNumber: null,
+      layerDate: null,
+    };
+  }
+
+  return result;
+}
+
 export function formatUomConversionDisplay(
   qty: number,
   baseUnit: string,
@@ -207,12 +345,21 @@ export function postInventoryMovement(
     costBasis = 'GRN_LANDED';
     txnValueNpr = Number((inQty * effectiveRate).toFixed(4));
   } else if (input.txnType === 'PROD_ISSUE' && outQty > 0) {
-    // Strictly FIFO from OPENING + GRN_RECEIPT layers
+    // Always consume physical FIFO stock layers from OPENING + GRN_RECEIPT
     const fifo = consumeFifoCostLayers(db, input.itemId, input.warehouseId, outQty, true);
-    effectiveRate = fifo.avgRate > 0 ? fifo.avgRate : effectiveRate;
-    txnValueNpr = fifo.totalCost;
-    costBasis = 'FIFO';
-    remarksText = remarksText ? `${remarksText} | ${fifo.breakdown}` : fifo.breakdown;
+    if (input.costBasis === 'MANUAL' && input.unitRate !== undefined && input.unitRate >= 0) {
+      effectiveRate = Number(input.unitRate);
+      txnValueNpr = Number((outQty * effectiveRate).toFixed(4));
+      costBasis = 'MANUAL';
+      remarksText = remarksText
+        ? `${remarksText} | Manual Rate ${effectiveRate.toFixed(4)} (${fifo.breakdown})`
+        : `Manual Rate ${effectiveRate.toFixed(4)} (${fifo.breakdown})`;
+    } else {
+      effectiveRate = fifo.avgRate > 0 ? fifo.avgRate : effectiveRate;
+      txnValueNpr = fifo.totalCost;
+      costBasis = 'FIFO';
+      remarksText = remarksText ? `${remarksText} | ${fifo.breakdown}` : fifo.breakdown;
+    }
   } else if (input.txnType === 'PROD_RECEIPT') {
     costBasis = 'ISSUE_PLUS_OVERHEAD';
     txnValueNpr = Number((inQty * effectiveRate).toFixed(4));

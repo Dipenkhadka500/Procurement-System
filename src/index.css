@@ -1,12 +1,99 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-forest-950: #091e17;
+  --color-forest-900: #0d2b22;
+  --color-forest-850: #11352a;
+  --color-forest-800: #143c30;
+  --color-forest-700: #1b5241;
+  --color-forest-600: #236b54;
+  --color-sage-50: #f4f7f5;
+  --color-sage-100: #e9efeb;
+  --color-sage-200: #d8e2dc;
+  --color-sage-300: #becdc4;
+}
 
 @layer base {
+  html {
+    background-color: #f4f7f5;
+  }
+
+  html.dark {
+    background-color: #081410;
+  }
+
   body {
     font-family: 'Public Sans', system-ui, -apple-system, sans-serif;
+    background-color: #f4f7f5;
+    color: #0f241d;
+  }
+
+  html.dark body {
+    background-color: #081410;
+    color: #f4f7f5;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+    color: #0f241d;
+  }
+
+  html.dark h1,
+  html.dark h2,
+  html.dark h3,
+  html.dark h4,
+  html.dark h5,
+  html.dark h6 {
+    color: #ffffff;
+  }
+
+  html.dark input,
+  html.dark select,
+  html.dark textarea {
+    background-color: #142d24;
+    border-color: #2c5c4a;
+    color: #ffffff;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #c7ddd2;
+    opacity: 0.78;
+  }
+
+  html.dark option {
+    background-color: #0f221b;
+    color: #ffffff;
+  }
+
+  html.dark input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.92) sepia(0.15) saturate(2) hue-rotate(105deg);
+  }
+
+  .font-brand {
+    font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+    letter-spacing: 0.03em;
+    font-weight: 800;
+  }
+
+  ::selection {
+    background-color: #a7f3d0;
+    color: #064e3b;
+  }
+
+  html.dark ::selection {
+    background-color: #059669;
+    color: #ffffff;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid rgba(5, 150, 105, 0.55);
+    outline-offset: 1px;
   }
 
   .font-mono {
@@ -17,4 +104,39 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Subtle natural scrollbar for sidebar and tables */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(20, 60, 48, 0.18);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(20, 60, 48, 0.32);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(110, 231, 183, 0.2);
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 231, 183, 0.36);
+}
+
+aside ::-webkit-scrollbar-thumb {
+  background: rgba(110, 231, 183, 0.22);
+}
+
+aside ::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 231, 183, 0.38);
 }

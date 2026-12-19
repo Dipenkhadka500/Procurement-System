@@ -1,7 +1,7 @@
 @echo off
 setlocal
 echo ======================================================
-echo   DIPEN SYSTEM - Windows Installer (.exe) Builder
+echo   Yantra - Windows Installer (.exe) Builder
 echo   Supports Node.js 22 / 24+
 echo ======================================================
 echo.
@@ -38,7 +38,7 @@ if errorlevel 1 goto :error
 
 echo.
 echo SUCCESS! Your installer is ready at:
-echo   desktop\release\DIPEN-SYSTEM-Setup-1.0.0.exe
+echo   desktop\release\Yantra-Setup-1.0.0.exe
 echo.
 pause
 exit /b 0

@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DIPEN SYSTEM">
-  <rect width="512" height="512" rx="108" fill="#0B192C" />
-  <rect x="64" y="64" width="384" height="384" rx="76" fill="#0F2540" stroke="#06B6D4" stroke-width="14" stroke-opacity="0.35" />
-  <rect x="112" y="112" width="288" height="288" rx="52" fill="#06B6D4" />
-  <text x="256" y="302" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="168" font-weight="800" fill="#0B192C" letter-spacing="-6">DS</text>
-</svg>

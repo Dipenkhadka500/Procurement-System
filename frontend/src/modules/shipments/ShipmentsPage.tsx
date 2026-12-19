@@ -177,12 +177,12 @@ export const ShipmentsPage: React.FC = () => {
       sortValue: (s) => s.shipment_number,
       render: (s) => (
         <div>
-          <span className="block font-mono text-xs font-semibold text-slate-900">{s.shipment_number}</span>
+          <span className="block font-mono text-xs font-semibold text-slate-900 dark:text-white">{s.shipment_number}</span>
           {/* Clicking PO number navigates directly to that PO's detail view */}
           <button
             type="button"
             onClick={() => navigate(`/purchase-orders?poId=${s.po_id}`)}
-            className="font-mono text-xs font-semibold text-cyan-700 hover:underline"
+            className="font-mono text-xs font-semibold text-emerald-700 hover:underline dark:text-green-300"
           >
             {s.po_number}
           </button>
@@ -194,8 +194,8 @@ export const ShipmentsPage: React.FC = () => {
       header: 'Origin & Route',
       render: (s) => (
         <div className="text-xs">
-          <span className="font-semibold text-slate-900">{s.origin_region}</span> · {s.pol} → {s.pod}
-          <span className="block text-slate-500">
+          <span className="font-semibold text-slate-900 dark:text-white">{s.origin_region}</span> · {s.pol} → {s.pod}
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">
             {s.supplier_name} · Forwarder: {s.forwarder_name}
           </span>
         </div>
@@ -206,8 +206,8 @@ export const ShipmentsPage: React.FC = () => {
       header: 'Carrier / Container / BL',
       render: (s) => (
         <div className="text-xs">
-          <span className="block font-medium text-slate-800">{s.shipping_line}</span>
-          <span className="block font-mono text-slate-500">
+          <span className="block font-medium text-slate-800 dark:text-white">{s.shipping_line}</span>
+          <span className="block font-mono text-slate-500 dark:text-[#e2ebe6]">
             BL: {s.bl_awb_number} {s.container_number ? `· ${s.container_number}` : ''}
           </span>
         </div>
@@ -218,8 +218,8 @@ export const ShipmentsPage: React.FC = () => {
       header: 'ETD / ETA',
       render: (s) => (
         <div className="font-mono text-xs">
-          <span className="block text-slate-700">ETD: {formatDate(s.etd)}</span>
-          <span className="block text-slate-900 font-semibold">ETA: {formatDate(s.eta)}</span>
+          <span className="block text-slate-700 dark:text-[#f1f5f3]">ETD: {formatDate(s.etd)}</span>
+          <span className="block text-slate-900 font-semibold dark:text-white">ETA: {formatDate(s.eta)}</span>
         </div>
       ),
     },
@@ -229,8 +229,8 @@ export const ShipmentsPage: React.FC = () => {
       align: 'right',
       render: (s) => (
         <div className="text-right font-mono text-xs">
-          <span className="block text-slate-500">Frt: {formatCurrency(s.approx_freight_npr)}</span>
-          <span className="block font-semibold text-slate-900">Landed: {formatCurrency(s.landed_cost_npr)}</span>
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">Frt: {formatCurrency(s.approx_freight_npr)}</span>
+          <span className="block font-semibold text-slate-900 dark:text-white">Landed: {formatCurrency(s.landed_cost_npr)}</span>
         </div>
       ),
     },
@@ -246,7 +246,7 @@ export const ShipmentsPage: React.FC = () => {
                 customsClearanceStatus: e.target.value as ShipmentRow['customs_clearance_status'],
               })
             }
-            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs"
+            className="rounded border border-[#d8e2dc] bg-white px-2 py-1 text-xs dark:border-[#1f4236] dark:bg-[#0f221b]"
           >
             <option value="Pending">Pending</option>
             <option value="In Process">In Process</option>
@@ -268,7 +268,7 @@ export const ShipmentsPage: React.FC = () => {
                 shipmentStatus: e.target.value as ShipmentRow['shipment_status'],
               })
             }
-            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium"
+            className="rounded border border-[#d8e2dc] bg-white px-2 py-1 text-xs font-medium dark:border-[#1f4236] dark:bg-[#0f221b]"
           >
             <option value="Booked">Booked</option>
             <option value="In Transit">In Transit</option>
@@ -290,7 +290,7 @@ export const ShipmentsPage: React.FC = () => {
             type="button"
             onClick={() => exportSingleShipment(s, 'excel')}
             title="Export Shipment Voucher Excel"
-            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+            className="rounded border border-[#d8e2dc] p-1 text-emerald-700 hover:bg-emerald-50 dark:border-[#1f4236] dark:text-green-300 dark:hover:bg-emerald-950/60"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
           </button>
@@ -298,7 +298,7 @@ export const ShipmentsPage: React.FC = () => {
             type="button"
             onClick={() => exportSingleShipment(s, 'pdf')}
             title="Export Shipment Voucher PDF"
-            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+            className="rounded border border-[#d8e2dc] p-1 text-red-700 hover:bg-red-50 dark:border-[#1f4236] dark:text-red-300 dark:hover:bg-red-950/60"
           >
             <FileText className="h-3.5 w-3.5" />
           </button>
@@ -317,7 +317,7 @@ export const ShipmentsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" />
               New Shipment
@@ -362,7 +362,7 @@ export const ShipmentsPage: React.FC = () => {
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
           {approvedQuotes.length > 0 && (
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-cyan-800">
+              <label className="mb-1 block text-xs font-semibold text-emerald-800 dark:text-green-300">
                 Link Approved Freight Forwarder Quotation (Optional Auto-Fill)
               </label>
               <select
@@ -384,7 +384,7 @@ export const ShipmentsPage: React.FC = () => {
                     setForm((prev) => ({ ...prev, freightQuotationId: '' }));
                   }
                 }}
-                className="w-full rounded-lg border border-cyan-300 bg-cyan-50/40 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-emerald-300 bg-emerald-50/40 px-3 py-2 text-sm dark:border-emerald-700/70"
               >
                 <option value="">Select approved freight quotation...</option>
                 {approvedQuotes.map((q) => (
@@ -396,8 +396,8 @@ export const ShipmentsPage: React.FC = () => {
             </div>
           )}
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Purchase Order</label>
-            <select required value={form.poId} onChange={(e) => setForm({ ...form, poId: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Purchase Order</label>
+            <select required value={form.poId} onChange={(e) => setForm({ ...form, poId: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]">
               <option value="">Select PO...</option>
               {pos.map((p) => (
                 <option key={p.id} value={p.id}>{p.po_number} — {p.supplier_name}</option>
@@ -405,8 +405,8 @@ export const ShipmentsPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Freight Forwarder</label>
-            <select required value={form.freightForwarderId} onChange={(e) => setForm({ ...form, freightForwarderId: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Freight Forwarder</label>
+            <select required value={form.freightForwarderId} onChange={(e) => setForm({ ...form, freightForwarderId: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]">
               <option value="">Select Forwarder...</option>
               {master?.freightForwarders.map((f) => (
                 <option key={f.id} value={f.id}>{f.name}</option>
@@ -414,51 +414,51 @@ export const ShipmentsPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Origin Classification</label>
-            <select value={form.originRegion} onChange={(e) => setForm({ ...form, originRegion: e.target.value as 'India' | 'Third Country' })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Origin Classification</label>
+            <select value={form.originRegion} onChange={(e) => setForm({ ...form, originRegion: e.target.value as 'India' | 'Third Country' })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]">
               <option value="India">India</option>
               <option value="Third Country">Third Country</option>
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Shipping Line / Carrier</label>
-            <input type="text" required value={form.shippingLine} onChange={(e) => setForm({ ...form, shippingLine: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Shipping Line / Carrier</label>
+            <input type="text" required value={form.shippingLine} onChange={(e) => setForm({ ...form, shippingLine: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Port of Loading (POL)</label>
-            <input type="text" required value={form.pol} onChange={(e) => setForm({ ...form, pol: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Port of Loading (POL)</label>
+            <input type="text" required value={form.pol} onChange={(e) => setForm({ ...form, pol: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Port of Discharge (POD)</label>
-            <input type="text" required value={form.pod} onChange={(e) => setForm({ ...form, pod: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Port of Discharge (POD)</label>
+            <input type="text" required value={form.pod} onChange={(e) => setForm({ ...form, pod: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Container Number</label>
-            <input type="text" value={form.containerNumber} onChange={(e) => setForm({ ...form, containerNumber: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Container Number</label>
+            <input type="text" value={form.containerNumber} onChange={(e) => setForm({ ...form, containerNumber: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">BL / AWB Number</label>
-            <input type="text" required value={form.blAwbNumber} onChange={(e) => setForm({ ...form, blAwbNumber: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">BL / AWB Number</label>
+            <input type="text" required value={form.blAwbNumber} onChange={(e) => setForm({ ...form, blAwbNumber: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">ETD</label>
-            <input type="date" required value={form.etd} onChange={(e) => setForm({ ...form, etd: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">ETD</label>
+            <input type="date" required value={form.etd} onChange={(e) => setForm({ ...form, etd: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">ETA</label>
-            <input type="date" required value={form.eta} onChange={(e) => setForm({ ...form, eta: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">ETA</label>
+            <input type="date" required value={form.eta} onChange={(e) => setForm({ ...form, eta: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Approx Freight (NPR)</label>
-            <input type="number" min="0" step="any" required value={form.approxFreightNpr} onChange={(e) => setForm({ ...form, approxFreightNpr: Number(e.target.value) })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Approx Freight (NPR)</label>
+            <input type="number" min="0" step="any" required value={form.approxFreightNpr} onChange={(e) => setForm({ ...form, approxFreightNpr: Number(e.target.value) })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm tabular-nums dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Customs Duty (NPR)</label>
-            <input type="number" min="0" step="any" value={form.customsDutyNpr} onChange={(e) => setForm({ ...form, customsDutyNpr: Number(e.target.value) })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Customs Duty (NPR)</label>
+            <input type="number" min="0" step="any" value={form.customsDutyNpr} onChange={(e) => setForm({ ...form, customsDutyNpr: Number(e.target.value) })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm tabular-nums dark:border-[#1f4236]" />
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Save Shipment</button>
+            <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]">Cancel</button>
+            <button type="submit" className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600">Save Shipment</button>
           </div>
         </form>
       </Modal>

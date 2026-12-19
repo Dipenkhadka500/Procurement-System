@@ -305,14 +305,14 @@ export const InventoryLedgerPage: React.FC = () => {
         <div>
           <Link
             to={`/inventory/item/${b.item_id}`}
-            className="group inline-flex items-center gap-1 font-medium text-cyan-700 hover:text-cyan-900 hover:underline"
+            className="group inline-flex items-center gap-1 font-medium text-emerald-700 hover:text-emerald-900 hover:underline dark:text-green-300"
             title="Open individual item ledger"
           >
             <span>{b.item_name}</span>
             <ArrowUpRight className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
           </Link>
-          <span className="block text-xs text-slate-500">
-            <span className="font-mono font-semibold text-slate-700">{b.item_code}</span> · {b.category_type} · {b.warehouse_name}
+          <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">
+            <span className="font-mono font-semibold text-slate-700 dark:text-[#f1f5f3]">{b.item_code}</span> · {b.category_type} · {b.warehouse_name}
           </span>
         </div>
       ),
@@ -327,13 +327,13 @@ export const InventoryLedgerPage: React.FC = () => {
       key: 'received',
       header: 'Recd / Prod',
       align: 'right',
-      render: (b) => <span className="font-mono text-xs text-emerald-700">+{formatNumber(b.received_qty)}</span>,
+      render: (b) => <span className="font-mono text-xs text-emerald-700 dark:text-green-300">+{formatNumber(b.received_qty)}</span>,
     },
     {
       key: 'issued',
       header: 'Disp / Consumed',
       align: 'right',
-      render: (b) => <span className="font-mono text-xs text-amber-700">-{formatNumber(b.issued_qty)}</span>,
+      render: (b) => <span className="font-mono text-xs text-amber-700 dark:text-orange-300">-{formatNumber(b.issued_qty)}</span>,
     },
     {
       key: 'closing',
@@ -342,7 +342,7 @@ export const InventoryLedgerPage: React.FC = () => {
       sortable: true,
       sortValue: (b) => b.closing_qty,
       render: (b) => (
-        <span className={`font-mono text-xs font-bold ${b.is_low_stock ? 'text-red-700' : 'text-slate-900'}`}>
+        <span className={`font-mono text-xs font-bold ${b.is_low_stock ? 'text-red-700 dark:text-red-300' : 'text-slate-900 dark:text-white'}`}>
           {formatNumber(b.closing_qty)} {b.unit_symbol}
         </span>
       ),
@@ -352,8 +352,8 @@ export const InventoryLedgerPage: React.FC = () => {
       header: 'UOM Conversion',
       render: (b) => (
         <div className="text-xs">
-          <span className="block font-semibold text-slate-900">{b.uom_conversion_display}</span>
-          <span className="block text-[11px] text-slate-500">{b.uom_rule}</span>
+          <span className="block font-semibold text-slate-900 dark:text-white">{b.uom_conversion_display}</span>
+          <span className="block text-[11px] text-slate-500 dark:text-[#e2ebe6]">{b.uom_rule}</span>
         </div>
       ),
     },
@@ -365,9 +365,9 @@ export const InventoryLedgerPage: React.FC = () => {
       sortValue: (b) => b.stock_value_npr,
       render: (b) => (
         <div className="text-right font-mono text-xs">
-          <span className="block text-slate-600">Avg: {formatNumber(b.rate)}</span>
-          <span className="block text-[11px] text-slate-400">GRN: {formatNumber(b.latest_grn_rate)}</span>
-          <span className="block font-semibold text-slate-900">{formatCurrency(b.stock_value_npr)}</span>
+          <span className="block text-slate-600 dark:text-[#e2ebe6]">Avg: {formatNumber(b.rate)}</span>
+          <span className="block text-[11px] text-slate-400 dark:text-orange-200">GRN: {formatNumber(b.latest_grn_rate)}</span>
+          <span className="block font-semibold text-slate-900 dark:text-white">{formatCurrency(b.stock_value_npr)}</span>
         </div>
       ),
     },
@@ -386,8 +386,8 @@ export const InventoryLedgerPage: React.FC = () => {
       sortValue: (l) => l.txn_date,
       render: (l) => (
         <div className="font-mono text-xs">
-          <span className="block font-semibold text-slate-900">{l.txn_number}</span>
-          <span className="block text-slate-500">{formatDate(l.txn_date)}</span>
+          <span className="block font-semibold text-slate-900 dark:text-white">{l.txn_number}</span>
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">{formatDate(l.txn_date)}</span>
         </div>
       ),
     },
@@ -396,8 +396,8 @@ export const InventoryLedgerPage: React.FC = () => {
       header: 'Type / Reference',
       render: (l) => (
         <div className="text-xs">
-          <span className="font-semibold text-slate-800">{l.txn_type}</span>
-          <span className="block font-mono text-slate-500">
+          <span className="font-semibold text-slate-800 dark:text-white">{l.txn_type}</span>
+          <span className="block font-mono text-slate-500 dark:text-[#e2ebe6]">
             {l.reference_number} {l.batch_number ? `· ${l.batch_number}` : ''}
           </span>
         </div>
@@ -410,11 +410,11 @@ export const InventoryLedgerPage: React.FC = () => {
         <div className="text-xs">
           <Link
             to={`/inventory/item/${l.item_id}`}
-            className="font-semibold text-cyan-700 hover:underline"
+            className="font-semibold text-emerald-700 hover:underline dark:text-green-300"
           >
             {l.item_name}
           </Link>
-          <span className="block text-slate-500">
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">
             <span className="font-mono">{l.item_code}</span> · {l.warehouse_name}
           </span>
         </div>
@@ -425,10 +425,10 @@ export const InventoryLedgerPage: React.FC = () => {
       header: 'Cost Basis',
       render: (l) => (
         <div className="text-xs">
-          <span className="font-medium text-slate-800">
+          <span className="font-medium text-slate-800 dark:text-white">
             {COST_BASIS_LABELS[l.cost_basis || l.txn_type] || l.cost_basis || l.txn_type}
           </span>
-          <span className="block font-mono text-[11px] text-slate-500">@ NPR {formatNumber(l.unit_rate, 2)}</span>
+          <span className="block font-mono text-[11px] text-slate-500 dark:text-[#e2ebe6]">@ NPR {formatNumber(l.unit_rate, 2)}</span>
         </div>
       ),
     },
@@ -437,7 +437,7 @@ export const InventoryLedgerPage: React.FC = () => {
       header: 'In Qty',
       align: 'right',
       render: (l) => (
-        <span className="font-mono text-xs text-emerald-700">
+        <span className="font-mono text-xs text-emerald-700 dark:text-green-300">
           {l.in_qty > 0 ? `+${formatNumber(l.in_qty)}` : '—'}
         </span>
       ),
@@ -447,7 +447,7 @@ export const InventoryLedgerPage: React.FC = () => {
       header: 'Out Qty',
       align: 'right',
       render: (l) => (
-        <span className="font-mono text-xs text-amber-700">
+        <span className="font-mono text-xs text-amber-700 dark:text-orange-300">
           {l.out_qty > 0 ? `-${formatNumber(l.out_qty)}` : '—'}
         </span>
       ),
@@ -457,7 +457,7 @@ export const InventoryLedgerPage: React.FC = () => {
       header: 'Balance After',
       align: 'right',
       render: (l) => (
-        <span className="font-mono text-xs font-bold text-slate-900">
+        <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
           {formatNumber(l.balance_after)} {l.unit_symbol || ''}
         </span>
       ),
@@ -478,7 +478,7 @@ export const InventoryLedgerPage: React.FC = () => {
             type="button"
             onClick={() => exportTxnVoucher(l, 'excel')}
             title={`Export ${l.reference_number || l.txn_number} (Excel)`}
-            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
           </button>
@@ -486,7 +486,7 @@ export const InventoryLedgerPage: React.FC = () => {
             type="button"
             onClick={() => exportTxnVoucher(l, 'pdf')}
             title={`Export ${l.reference_number || l.txn_number} (PDF)`}
-            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300"
           >
             <FileText className="h-3.5 w-3.5" />
           </button>
@@ -505,9 +505,9 @@ export const InventoryLedgerPage: React.FC = () => {
             <button
               type="button"
               onClick={openAdjustment}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:bg-[#0f221b] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-cyan-600" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-600 dark:text-green-300" />
               Post Adjustment
             </button>
             <div className="flex items-center gap-1 rounded-lg bg-slate-200/70 p-1">
@@ -515,7 +515,7 @@ export const InventoryLedgerPage: React.FC = () => {
                 type="button"
                 onClick={() => setTab('balances')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                  tab === 'balances' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  tab === 'balances' ? 'bg-white text-slate-900 shadow-sm dark:bg-[#0f221b] dark:text-white' : 'text-slate-600 dark:text-[#e2ebe6]'
                 }`}
               >
                 Stock Balances
@@ -524,7 +524,7 @@ export const InventoryLedgerPage: React.FC = () => {
                 type="button"
                 onClick={() => setTab('ledger')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                  tab === 'ledger' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  tab === 'ledger' ? 'bg-white text-slate-900 shadow-sm dark:bg-[#0f221b] dark:text-white' : 'text-slate-600 dark:text-[#e2ebe6]'
                 }`}
               >
                 Transaction Ledger
@@ -535,31 +535,31 @@ export const InventoryLedgerPage: React.FC = () => {
       />
 
       {lastAdjVoucher && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-950">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-950 dark:border-emerald-800/70 dark:bg-emerald-950/45">
           <div>
             <span className="font-semibold">Adjustment Voucher Ready: </span>
             <span className="font-mono font-bold">{lastAdjVoucher.referenceNumber}</span>
-            <span className="text-emerald-800"> — {lastAdjVoucher.itemLabel} ({lastAdjVoucher.direction === 'IN' ? '+' : '-'}{formatNumber(lastAdjVoucher.quantity)})</span>
+            <span className="text-emerald-800 dark:text-green-300"> — {lastAdjVoucher.itemLabel} ({lastAdjVoucher.direction === 'IN' ? '+' : '-'}{formatNumber(lastAdjVoucher.quantity)})</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => exportAdjustmentBannerVoucher('excel')}
-              className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-100"
+              className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700/70 dark:bg-[#0f221b] dark:text-green-300"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
             </button>
             <button
               type="button"
               onClick={() => exportAdjustmentBannerVoucher('pdf')}
-              className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1 font-semibold text-red-700 hover:bg-red-50"
+              className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1 font-semibold text-red-700 hover:bg-red-50 dark:border-red-800/70 dark:bg-[#0f221b] dark:text-red-300 dark:hover:bg-red-950/60"
             >
               <FileText className="h-3.5 w-3.5" /> PDF
             </button>
             <button
               type="button"
               onClick={() => setLastAdjVoucher(null)}
-              className="ml-1 text-emerald-700 hover:underline"
+              className="ml-1 text-emerald-700 hover:underline dark:text-green-300"
             >
               Dismiss
             </button>
@@ -568,9 +568,9 @@ export const InventoryLedgerPage: React.FC = () => {
       )}
 
       {lowCount > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-orange-200">
           <div className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
+            <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-orange-300" />
             <span>
               {lowCount} item(s) are at or below reorder threshold. Total filtered stock value:{' '}
               {formatCurrency(totalStockValue)}
@@ -623,7 +623,7 @@ export const InventoryLedgerPage: React.FC = () => {
               <select
                 value={warehouseId}
                 onChange={(e) => setWarehouseId(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                className="rounded-lg border border-[#d8e2dc] bg-white px-2.5 py-1.5 text-xs dark:border-[#1f4236] dark:bg-[#0f221b]"
               >
                 <option value="">All Warehouses</option>
                 {master?.warehouses.map((w) => (
@@ -635,7 +635,7 @@ export const InventoryLedgerPage: React.FC = () => {
               <select
                 value={categoryType}
                 onChange={(e) => setCategoryType(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                className="rounded-lg border border-[#d8e2dc] bg-white px-2.5 py-1.5 text-xs dark:border-[#1f4236] dark:bg-[#0f221b]"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c || 'all'} value={c}>
@@ -646,7 +646,7 @@ export const InventoryLedgerPage: React.FC = () => {
               <select
                 value={uomFilter}
                 onChange={(e) => setUomFilter(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                className="rounded-lg border border-[#d8e2dc] bg-white px-2.5 py-1.5 text-xs dark:border-[#1f4236] dark:bg-[#0f221b]"
               >
                 <option value="">All UOMs</option>
                 {master?.units.map((u) => (
@@ -699,28 +699,28 @@ export const InventoryLedgerPage: React.FC = () => {
       >
         <form onSubmit={handleSaveAdjustment} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Adjustment Date</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Adjustment Date</label>
             <input
               type="date"
               required
               value={adjForm.adjustmentDate}
               onChange={(e) => setAdjForm({ ...adjForm, adjustmentDate: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Direction</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Direction</label>
             <select
               value={adjForm.direction}
               onChange={(e) => setAdjForm({ ...adjForm, direction: e.target.value as 'IN' | 'OUT' })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
             >
               <option value="IN">Increment (+ Stock In)</option>
               <option value="OUT">Decrement (- Stock Out)</option>
             </select>
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Item</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Item</label>
             <select
               required
               value={adjForm.itemId}
@@ -729,7 +729,7 @@ export const InventoryLedgerPage: React.FC = () => {
                 setAdjForm({ ...adjForm, itemId: nextId });
                 fetchDefaultRate(nextId, adjForm.warehouseId);
               }}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
             >
               <option value="">Select item...</option>
               {master?.items.map((i) => (
@@ -740,7 +740,7 @@ export const InventoryLedgerPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Warehouse</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Warehouse</label>
             <select
               required
               value={adjForm.warehouseId}
@@ -749,7 +749,7 @@ export const InventoryLedgerPage: React.FC = () => {
                 setAdjForm({ ...adjForm, warehouseId: wh });
                 fetchDefaultRate(adjForm.itemId, wh);
               }}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
             >
               {master?.warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -759,7 +759,7 @@ export const InventoryLedgerPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Quantity</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Quantity</label>
             <input
               type="number"
               min="0.01"
@@ -767,12 +767,12 @@ export const InventoryLedgerPage: React.FC = () => {
               required
               value={adjForm.quantity}
               onChange={(e) => setAdjForm({ ...adjForm, quantity: Number(e.target.value) })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm tabular-nums dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Unit Rate (NPR) {loadingRate && <span className="text-slate-400">loading...</span>}
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+              Unit Rate (NPR) {loadingRate && <span className="text-slate-400 dark:text-orange-200">loading...</span>}
             </label>
             <input
               type="number"
@@ -781,30 +781,30 @@ export const InventoryLedgerPage: React.FC = () => {
               required
               value={adjForm.unitRate}
               onChange={(e) => setAdjForm({ ...adjForm, unitRate: Number(e.target.value) })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm tabular-nums dark:border-[#1f4236]"
             />
-            <span className="mt-0.5 block text-[11px] text-slate-500">
+            <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-[#e2ebe6]">
               Defaults to latest GRN landed rate (editable)
             </span>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Batch Number (Optional)</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Batch Number (Optional)</label>
             <input
               type="text"
               value={adjForm.batchNumber}
               onChange={(e) => setAdjForm({ ...adjForm, batchNumber: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               placeholder="ADJ-2026-01"
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Reason / Remarks</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Reason / Remarks</label>
             <input
               type="text"
               required
               value={adjForm.remarks}
               onChange={(e) => setAdjForm({ ...adjForm, remarks: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               placeholder="e.g., Physical cycle count variance"
             />
           </div>
@@ -812,14 +812,14 @@ export const InventoryLedgerPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setAdjModal(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+              className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={savingAdj}
-              className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] disabled:opacity-50 dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
               {savingAdj ? 'Posting...' : 'Post Adjustment'}
             </button>

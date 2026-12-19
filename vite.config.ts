@@ -13,7 +13,7 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'icon.svg',
+          'favicon.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -21,12 +21,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'DIPEN SYSTEM — Enterprise Manufacturing ERP',
-          short_name: 'DIPEN ERP',
+          name: 'Yantra — Enterprise Manufacturing ERP',
+          short_name: 'Yantra',
           description:
-            'Enterprise Manufacturing ERP covering Procurement, Tenders, BOM, Production, Inventory Ledger, GRN, Dispatch, and Reporting — online and offline.',
-          theme_color: '#0B192C',
-          background_color: '#0B192C',
+            'Yantra Enterprise Manufacturing ERP covering Procurement, Tenders, BOM, Production, Inventory Ledger, GRN, Dispatch, and Reporting — online and offline.',
+          theme_color: '#0D2B22',
+          background_color: '#0D2B22',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',

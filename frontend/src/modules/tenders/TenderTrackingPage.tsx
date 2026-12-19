@@ -153,9 +153,9 @@ export const TenderTrackingPage: React.FC = () => {
       sortValue: (r) => r.tender_number,
       render: (r) => (
         <div>
-          <span className="block font-mono text-xs font-semibold text-slate-900">{r.tender_number}</span>
-          <span className="block text-xs font-medium text-slate-800">{r.tender_name}</span>
-          <span className="block text-[11px] text-slate-500">{r.address} · {r.contact_info}</span>
+          <span className="block font-mono text-xs font-semibold text-slate-900 dark:text-white">{r.tender_number}</span>
+          <span className="block text-xs font-medium text-slate-800 dark:text-white">{r.tender_name}</span>
+          <span className="block text-[11px] text-slate-500 dark:text-[#e2ebe6]">{r.address} · {r.contact_info}</span>
         </div>
       ),
     },
@@ -164,10 +164,10 @@ export const TenderTrackingPage: React.FC = () => {
       header: 'Contracted Item & VAT Value',
       render: (r) => (
         <div className="text-xs">
-          <span className="block font-medium text-slate-900">{r.item_name}</span>
-          <span className="block font-mono text-slate-600">
+          <span className="block font-medium text-slate-900 dark:text-white">{r.item_name}</span>
+          <span className="block font-mono text-slate-600 dark:text-[#e2ebe6]">
             {formatNumber(r.quantity)} {r.unit} @ {formatCurrency(r.rate_incl_vat)} (incl. VAT) ={' '}
-            <strong className="text-slate-900">{formatCurrency(r.amount)}</strong>
+            <strong className="text-slate-900 dark:text-white">{formatCurrency(r.amount)}</strong>
           </span>
         </div>
       ),
@@ -191,7 +191,7 @@ export const TenderTrackingPage: React.FC = () => {
       render: (r) => (
         <div className="space-y-1 text-xs">
           <div>Prod: <StatusBadge status={r.production_status} /></div>
-          <div>Disp: <StatusBadge status={r.dispatch_status} /> <span className="font-mono text-[11px] text-slate-500">{formatDate(r.dispatch_date)}</span></div>
+          <div>Disp: <StatusBadge status={r.dispatch_status} /> <span className="font-mono text-[11px] text-slate-500 dark:text-[#e2ebe6]">{formatDate(r.dispatch_date)}</span></div>
         </div>
       ),
     },
@@ -205,7 +205,7 @@ export const TenderTrackingPage: React.FC = () => {
             type="button"
             onClick={() => exportTrackingVoucher(r, 'excel')}
             title="Export Tracking Voucher (Excel)"
-            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
           </button>
@@ -213,14 +213,14 @@ export const TenderTrackingPage: React.FC = () => {
             type="button"
             onClick={() => exportTrackingVoucher(r, 'pdf')}
             title="Export Tracking Voucher (PDF)"
-            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300"
           >
             <FileText className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={() => openEdit(r)}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
           >
             <Pencil className="h-3.5 w-3.5" /> Milestones
           </button>
@@ -274,65 +274,65 @@ export const TenderTrackingPage: React.FC = () => {
       >
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Muchulka Status & Date</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Muchulka Status & Date</label>
             <div className="grid grid-cols-2 gap-2">
-              <select value={form.muchulkaStatus} onChange={(e) => setForm({ ...form, muchulkaStatus: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+              <select value={form.muchulkaStatus} onChange={(e) => setForm({ ...form, muchulkaStatus: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]">
                 <option value="Pending">Pending</option>
                 <option value="Completed">Completed</option>
               </select>
-              <input type="date" value={form.muchulkaDate} onChange={(e) => setForm({ ...form, muchulkaDate: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+              <input type="date" value={form.muchulkaDate} onChange={(e) => setForm({ ...form, muchulkaDate: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]" />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">LOI Status & Date</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">LOI Status & Date</label>
             <div className="grid grid-cols-2 gap-2">
-              <select value={form.loiStatus} onChange={(e) => setForm({ ...form, loiStatus: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+              <select value={form.loiStatus} onChange={(e) => setForm({ ...form, loiStatus: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]">
                 <option value="Pending">Pending</option>
                 <option value="Received">Received</option>
               </select>
-              <input type="date" value={form.loiDate} onChange={(e) => setForm({ ...form, loiDate: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+              <input type="date" value={form.loiDate} onChange={(e) => setForm({ ...form, loiDate: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]" />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">LOA Status & Date</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">LOA Status & Date</label>
             <div className="grid grid-cols-2 gap-2">
-              <select value={form.loaStatus} onChange={(e) => setForm({ ...form, loaStatus: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+              <select value={form.loaStatus} onChange={(e) => setForm({ ...form, loaStatus: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]">
                 <option value="Pending">Pending</option>
                 <option value="Signed">Signed</option>
               </select>
-              <input type="date" value={form.loaDate} onChange={(e) => setForm({ ...form, loaDate: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+              <input type="date" value={form.loaDate} onChange={(e) => setForm({ ...form, loaDate: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]" />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Performance Guarantee (PG)</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Performance Guarantee (PG)</label>
             <div className="grid grid-cols-2 gap-2">
-              <select value={form.pgStatus} onChange={(e) => setForm({ ...form, pgStatus: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+              <select value={form.pgStatus} onChange={(e) => setForm({ ...form, pgStatus: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]">
                 <option value="Pending">Pending</option>
                 <option value="Submitted">Submitted</option>
                 <option value="Released">Released</option>
               </select>
-              <input type="date" value={form.pgDate} onChange={(e) => setForm({ ...form, pgDate: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+              <input type="date" value={form.pgDate} onChange={(e) => setForm({ ...form, pgDate: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]" />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Sample Submission</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Sample Submission</label>
             <div className="grid grid-cols-2 gap-2">
-              <select value={form.sampleSubmissionStatus} onChange={(e) => setForm({ ...form, sampleSubmissionStatus: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+              <select value={form.sampleSubmissionStatus} onChange={(e) => setForm({ ...form, sampleSubmissionStatus: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]">
                 <option value="Pending">Pending</option>
                 <option value="Submitted">Submitted</option>
                 <option value="Approved">Approved</option>
               </select>
-              <input type="date" value={form.sampleSubmissionDate} onChange={(e) => setForm({ ...form, sampleSubmissionDate: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+              <input type="date" value={form.sampleSubmissionDate} onChange={(e) => setForm({ ...form, sampleSubmissionDate: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]" />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Production Status</label>
-            <select value={form.productionStatus} onChange={(e) => setForm({ ...form, productionStatus: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Production Status</label>
+            <select value={form.productionStatus} onChange={(e) => setForm({ ...form, productionStatus: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]">
               <option value="Not Started">Not Started</option>
               <option value="In Progress">In Progress</option>
               <option value="Completed">Completed</option>
@@ -340,26 +340,26 @@ export const TenderTrackingPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Dispatch Status & Date</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Dispatch Status & Date</label>
             <div className="grid grid-cols-2 gap-2">
-              <select value={form.dispatchStatus} onChange={(e) => setForm({ ...form, dispatchStatus: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+              <select value={form.dispatchStatus} onChange={(e) => setForm({ ...form, dispatchStatus: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]">
                 <option value="Pending">Pending</option>
                 <option value="Scheduled">Scheduled</option>
                 <option value="Dispatched">Dispatched</option>
                 <option value="Delivered">Delivered</option>
               </select>
-              <input type="date" value={form.dispatchDate} onChange={(e) => setForm({ ...form, dispatchDate: e.target.value })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+              <input type="date" value={form.dispatchDate} onChange={(e) => setForm({ ...form, dispatchDate: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]" />
             </div>
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Remarks</label>
-            <textarea rows={2} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Remarks</label>
+            <textarea rows={2} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
 
           <div className="sm:col-span-2 flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Save Tracking</button>
+            <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]">Cancel</button>
+            <button type="submit" className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600">Save Tracking</button>
           </div>
         </form>
       </Modal>

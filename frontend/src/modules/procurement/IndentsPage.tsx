@@ -139,7 +139,7 @@ export const IndentsPage: React.FC = () => {
       header: 'Indent No.',
       sortable: true,
       sortValue: (r) => r.indent_number,
-      render: (r) => <span className="font-mono text-xs font-semibold text-slate-900">{r.indent_number}</span>,
+      render: (r) => <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{r.indent_number}</span>,
     },
     {
       key: 'indent_date',
@@ -153,8 +153,8 @@ export const IndentsPage: React.FC = () => {
       header: 'Department / Requester',
       render: (r) => (
         <div>
-          <span className="block font-medium text-slate-900">{r.department_name}</span>
-          <span className="block text-xs text-slate-500">{r.requester_name}</span>
+          <span className="block font-medium text-slate-900 dark:text-white">{r.department_name}</span>
+          <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">{r.requester_name}</span>
         </div>
       ),
     },
@@ -165,10 +165,10 @@ export const IndentsPage: React.FC = () => {
         <div className="space-y-0.5 text-xs">
           {r.items.map((it) => (
             <div key={it.id} className="flex items-center justify-between gap-3">
-              <span className="text-slate-700">
-                <span className="font-mono text-slate-500">{it.item_code}</span> · {it.item_name}
+              <span className="text-slate-700 dark:text-[#f1f5f3]">
+                <span className="font-mono text-slate-500 dark:text-[#e2ebe6]">{it.item_code}</span> · {it.item_name}
               </span>
-              <span className="font-mono font-semibold text-slate-900 tabular-nums">
+              <span className="font-mono font-semibold text-slate-900 tabular-nums dark:text-white">
                 {formatNumber(it.required_qty)} {it.unit_symbol}
               </span>
             </div>
@@ -204,14 +204,14 @@ export const IndentsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleDecision(r, 'APPROVED')}
-                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
               >
                 <Check className="h-3.5 w-3.5" /> Approve
               </button>
               <button
                 type="button"
                 onClick={() => handleDecision(r, 'REJECTED')}
-                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300"
               >
                 <X className="h-3.5 w-3.5" /> Reject
               </button>
@@ -221,7 +221,7 @@ export const IndentsPage: React.FC = () => {
             type="button"
             onClick={() => exportSingleIndent(r, 'excel')}
             title="Export Indent Voucher Excel"
-            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+            className="rounded border border-[#d8e2dc] p-1 text-emerald-700 hover:bg-emerald-50 dark:border-[#1f4236] dark:text-green-300 dark:hover:bg-emerald-950/60"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
           </button>
@@ -229,7 +229,7 @@ export const IndentsPage: React.FC = () => {
             type="button"
             onClick={() => exportSingleIndent(r, 'pdf')}
             title="Export Indent Voucher PDF"
-            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+            className="rounded border border-[#d8e2dc] p-1 text-red-700 hover:bg-red-50 dark:border-[#1f4236] dark:text-red-300 dark:hover:bg-red-950/60"
           >
             <FileText className="h-3.5 w-3.5" />
           </button>
@@ -248,7 +248,7 @@ export const IndentsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700 whitespace-nowrap"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               New Purchase Indent
@@ -290,22 +290,22 @@ export const IndentsPage: React.FC = () => {
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Indent Date</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Indent Date</label>
               <input
                 type="date"
                 required
                 value={indentDate}
                 onChange={(e) => setIndentDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Department</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Department</label>
               <select
                 required
                 value={departmentId}
                 onChange={(e) => setDepartmentId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               >
                 {master?.departments.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -315,21 +315,21 @@ export const IndentsPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Required Delivery Date</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Required Delivery Date</label>
               <input
                 type="date"
                 required
                 value={requiredDeliveryDate}
                 onChange={(e) => setRequiredDeliveryDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Priority</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Priority</label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as 'Low' | 'Medium' | 'High' | 'Urgent')}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               >
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
@@ -339,13 +339,13 @@ export const IndentsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 p-3.5">
+          <div className="rounded-lg border border-[#d8e2dc] p-3.5 dark:border-[#1f4236]">
             <div className="mb-2.5 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">Indent Line Items</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Indent Line Items</span>
               <button
                 type="button"
                 onClick={() => setLines([...lines, { itemId: '', requiredQty: 1, unitId: '', specification: '' }])}
-                className="text-xs font-semibold text-cyan-700 hover:text-cyan-800"
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-green-300"
               >
                 + Add Item Row
               </button>
@@ -366,7 +366,7 @@ export const IndentsPage: React.FC = () => {
                       };
                       setLines(copy);
                     }}
-                    className="sm:col-span-5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
+                    className="sm:col-span-5 rounded-lg border border-[#d8e2dc] px-2.5 py-1.5 text-sm dark:border-[#1f4236]"
                   >
                     <option value="">Select Item...</option>
                     {master?.items.map((it) => (
@@ -386,7 +386,7 @@ export const IndentsPage: React.FC = () => {
                       copy[idx].requiredQty = Number(e.target.value);
                       setLines(copy);
                     }}
-                    className="sm:col-span-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm tabular-nums"
+                    className="sm:col-span-2 rounded-lg border border-[#d8e2dc] px-2.5 py-1.5 text-sm tabular-nums dark:border-[#1f4236]"
                     placeholder="Qty"
                   />
                   <input
@@ -397,14 +397,14 @@ export const IndentsPage: React.FC = () => {
                       copy[idx].specification = e.target.value;
                       setLines(copy);
                     }}
-                    className="sm:col-span-4 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
+                    className="sm:col-span-4 rounded-lg border border-[#d8e2dc] px-2.5 py-1.5 text-sm dark:border-[#1f4236]"
                     placeholder="Specification / Grade"
                   />
                   <button
                     type="button"
                     disabled={lines.length === 1}
                     onClick={() => setLines(lines.filter((_, i) => i !== idx))}
-                    className="sm:col-span-1 flex justify-center text-slate-400 hover:text-red-600 disabled:opacity-30"
+                    className="sm:col-span-1 flex justify-center text-slate-400 hover:text-red-600 disabled:opacity-30 dark:text-orange-200"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -414,12 +414,12 @@ export const IndentsPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Remarks</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Remarks</label>
             <textarea
               rows={2}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               placeholder="Purpose or production batch justification"
             />
           </div>
@@ -428,13 +428,13 @@ export const IndentsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
               Submit Indent
             </button>

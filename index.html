@@ -3,24 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DIPEN SYSTEM — Enterprise Manufacturing ERP</title>
-    <meta name="description" content="Enterprise Manufacturing ERP System covering Procurement, Tenders, BOM, Production, Inventory Ledger, GRN, Dispatch, and Financial Reporting." />
-    <meta property="og:title" content="DIPEN SYSTEM — Enterprise Manufacturing ERP" />
-    <meta property="og:description" content="Enterprise Manufacturing ERP System covering Procurement, Tenders, BOM, Production, Inventory Ledger, GRN, Dispatch, and Financial Reporting." />
+    <title>Yantra — Enterprise Manufacturing ERP</title>
+    <meta name="description" content="Yantra Enterprise Manufacturing ERP covering Procurement, Tenders, BOM, Production, Inventory Ledger, GRN, Dispatch, and Financial Reporting." />
+    <meta property="og:title" content="Yantra — Enterprise Manufacturing ERP" />
+    <meta property="og:description" content="Yantra Enterprise Manufacturing ERP covering Procurement, Tenders, BOM, Production, Inventory Ledger, GRN, Dispatch, and Financial Reporting." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0B192C" />
+    <meta name="theme-color" content="#0D2B22" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="DIPEN ERP" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta name="apple-mobile-web-app-title" content="Yantra" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('yantra-theme');
+          if (t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased">
+  <body class="bg-[#f4f7f5] text-[#0f241d] antialiased dark:bg-[#081410] dark:text-[#ebf5f0]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

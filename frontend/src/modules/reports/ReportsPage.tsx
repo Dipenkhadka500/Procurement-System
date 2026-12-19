@@ -100,7 +100,7 @@ export const ReportsPage: React.FC = () => {
                 exportRowsToExcel(rows, `dipen_${reportType}_${todayIso()}`, currentLabel);
                 notifySuccess('Excel Exported', `${rows.length} rows saved as .xlsx`);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
             >
               <FileSpreadsheet className="h-4 w-4" /> Export Excel
             </button>
@@ -110,25 +110,25 @@ export const ReportsPage: React.FC = () => {
                 exportRowsToPdf(currentLabel, rows, `dipen_${reportType}_${todayIso()}`);
                 notifySuccess('PDF Exported', `${currentLabel} saved as .pdf`);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0d2b22] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
-              <FileText className="h-4 w-4 text-cyan-400" /> Export PDF
+              <FileText className="h-4 w-4 text-emerald-400" /> Export PDF
             </button>
           </div>
         }
       />
 
       {/* Filter Bar */}
-      <div className="mb-5 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="mb-5 grid gap-3 rounded-xl border border-[#d8e2dc] bg-white p-4 sm:grid-cols-2 lg:grid-cols-6 dark:border-[#1f4236] dark:bg-[#0f221b]">
         <div className="lg:col-span-2">
-          <label className="mb-1 block text-[11px] font-semibold text-slate-600">Report Module</label>
+          <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#e2ebe6]">Report Module</label>
           <select
             value={reportType}
             onChange={(e) => {
               setReportType(e.target.value);
               setSearchParams({ type: e.target.value });
             }}
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-900"
+            className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-xs font-semibold text-slate-900 dark:border-[#1f4236] dark:text-white"
           >
             {REPORT_TYPES.map((r) => (
               <option key={r.id} value={r.id}>{r.label}</option>
@@ -136,16 +136,16 @@ export const ReportsPage: React.FC = () => {
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-600">Date From</label>
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs" />
+          <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#e2ebe6]">Date From</label>
+          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-xs dark:border-[#1f4236]" />
         </div>
         <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-600">Date To</label>
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs" />
+          <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#e2ebe6]">Date To</label>
+          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-xs dark:border-[#1f4236]" />
         </div>
         <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-600">Supplier Filter</label>
-          <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#e2ebe6]">Supplier Filter</label>
+          <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className="w-full rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-xs dark:border-[#1f4236]">
             <option value="">All Suppliers</option>
             {master?.suppliers.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
@@ -153,8 +153,8 @@ export const ReportsPage: React.FC = () => {
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-[11px] font-semibold text-slate-600">Warehouse Filter</label>
-          <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#e2ebe6]">Warehouse Filter</label>
+          <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} className="w-full rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-xs dark:border-[#1f4236]">
             <option value="">All Warehouses</option>
             {master?.warehouses.map((w) => (
               <option key={w.id} value={w.id}>{w.name}</option>
@@ -162,8 +162,8 @@ export const ReportsPage: React.FC = () => {
           </select>
         </div>
         <div className="lg:col-span-2">
-          <label className="mb-1 block text-[11px] font-semibold text-slate-600">Item Filter</label>
-          <select value={itemId} onChange={(e) => setItemId(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#e2ebe6]">Item Filter</label>
+          <select value={itemId} onChange={(e) => setItemId(e.target.value)} className="w-full rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-xs dark:border-[#1f4236]">
             <option value="">All Items</option>
             {master?.items.map((it) => (
               <option key={it.id} value={it.id}>{it.item_code} — {it.item_name}</option>
@@ -171,8 +171,8 @@ export const ReportsPage: React.FC = () => {
           </select>
         </div>
         <div className="lg:col-span-2">
-          <label className="mb-1 block text-[11px] font-semibold text-slate-600">Category Filter</label>
-          <select value={categoryType} onChange={(e) => setCategoryType(e.target.value)} className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
+          <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#e2ebe6]">Category Filter</label>
+          <select value={categoryType} onChange={(e) => setCategoryType(e.target.value)} className="w-full rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-xs dark:border-[#1f4236]">
             <option value="">All Categories</option>
             {master?.categories.map((c) => (
               <option key={c.id} value={c.category_type}>{c.category_type}</option>
@@ -183,7 +183,7 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={loadReport}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-cyan-600 px-3 py-2 text-xs font-semibold text-white hover:bg-cyan-700"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh Report
           </button>

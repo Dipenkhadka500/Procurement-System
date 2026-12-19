@@ -179,7 +179,7 @@ export const PurchaseOrdersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => openDetail(p.id)}
-          className="text-left font-mono text-xs font-semibold text-cyan-700 hover:underline"
+          className="text-left font-mono text-xs font-semibold text-emerald-700 hover:underline dark:text-green-300"
         >
           {p.po_number}
         </button>
@@ -192,8 +192,8 @@ export const PurchaseOrdersPage: React.FC = () => {
       sortValue: (p) => p.po_date,
       render: (p) => (
         <div className="font-mono text-xs">
-          <span className="block text-slate-900">{formatDate(p.po_date)}</span>
-          <span className="block text-slate-500">ETA: {formatDate(p.expected_delivery_date)}</span>
+          <span className="block text-slate-900 dark:text-white">{formatDate(p.po_date)}</span>
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">ETA: {formatDate(p.expected_delivery_date)}</span>
         </div>
       ),
     },
@@ -204,8 +204,8 @@ export const PurchaseOrdersPage: React.FC = () => {
       sortValue: (p) => p.supplier_name,
       render: (p) => (
         <div>
-          <span className="block font-medium text-slate-900">{p.supplier_name}</span>
-          <span className="block text-xs text-slate-500">
+          <span className="block font-medium text-slate-900 dark:text-white">{p.supplier_name}</span>
+          <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">
             {p.incoterms} · {p.payment_terms}
           </span>
         </div>
@@ -219,8 +219,8 @@ export const PurchaseOrdersPage: React.FC = () => {
       sortValue: (p) => p.total_amount_npr,
       render: (p) => (
         <div className="text-right font-mono text-xs">
-          <span className="block font-semibold text-slate-900">{formatCurrency(p.total_amount, p.currency)}</span>
-          <span className="block text-slate-500">{formatCurrency(p.total_amount_npr)}</span>
+          <span className="block font-semibold text-slate-900 dark:text-white">{formatCurrency(p.total_amount, p.currency)}</span>
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">{formatCurrency(p.total_amount_npr)}</span>
         </div>
       ),
     },
@@ -238,15 +238,15 @@ export const PurchaseOrdersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => openDetail(p.id)}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
           >
-            <Eye className="h-3.5 w-3.5 text-cyan-600" /> View
+            <Eye className="h-3.5 w-3.5 text-emerald-600 dark:text-green-300" /> View
           </button>
           <button
             type="button"
             onClick={() => exportSinglePo(p, 'excel')}
             title="Export PO Voucher Excel"
-            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+            className="rounded border border-[#d8e2dc] p-1 text-emerald-700 hover:bg-emerald-50 dark:border-[#1f4236] dark:text-green-300 dark:hover:bg-emerald-950/60"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
           </button>
@@ -254,7 +254,7 @@ export const PurchaseOrdersPage: React.FC = () => {
             type="button"
             onClick={() => exportSinglePo(p, 'pdf')}
             title="Export PO Voucher PDF"
-            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+            className="rounded border border-[#d8e2dc] p-1 text-red-700 hover:bg-red-50 dark:border-[#1f4236] dark:text-red-300 dark:hover:bg-red-950/60"
           >
             <FileText className="h-3.5 w-3.5" />
           </button>
@@ -263,14 +263,14 @@ export const PurchaseOrdersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleDecision(p, 'APPROVED')}
-                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
               >
                 <Check className="h-3.5 w-3.5" /> Approve
               </button>
               <button
                 type="button"
                 onClick={() => handleDecision(p, 'CANCELLED')}
-                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300"
               >
                 <X className="h-3.5 w-3.5" /> Cancel
               </button>
@@ -291,7 +291,7 @@ export const PurchaseOrdersPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" />
               New Direct PO
@@ -331,7 +331,7 @@ export const PurchaseOrdersPage: React.FC = () => {
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Supplier</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Supplier</label>
               <select
                 required
                 value={form.supplierId}
@@ -344,7 +344,7 @@ export const PurchaseOrdersPage: React.FC = () => {
                     paymentTerms: sup?.payment_terms || 'Net 30 Days',
                   });
                 }}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               >
                 <option value="">Select Supplier...</option>
                 {master?.suppliers.map((s) => (
@@ -355,42 +355,42 @@ export const PurchaseOrdersPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">PO Date</label>
-              <input type="date" required value={form.poDate} onChange={(e) => setForm({ ...form, poDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">PO Date</label>
+              <input type="date" required value={form.poDate} onChange={(e) => setForm({ ...form, poDate: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Expected Delivery</label>
-              <input type="date" required value={form.expectedDeliveryDate} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Expected Delivery</label>
+              <input type="date" required value={form.expectedDeliveryDate} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Currency & Incoterms</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Currency & Incoterms</label>
               <div className="grid grid-cols-2 gap-2">
-                <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm">
+                <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-sm dark:border-[#1f4236]">
                   <option value="NPR">NPR</option>
                   <option value="INR">INR</option>
                   <option value="USD">USD</option>
                   <option value="EUR">EUR</option>
                 </select>
-                <input type="text" required value={form.incoterms} onChange={(e) => setForm({ ...form, incoterms: e.target.value })} className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm" />
+                <input type="text" required value={form.incoterms} onChange={(e) => setForm({ ...form, incoterms: e.target.value })} className="rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-sm dark:border-[#1f4236]" />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Delivery Terms</label>
-              <input type="text" required value={form.deliveryTerms} onChange={(e) => setForm({ ...form, deliveryTerms: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Delivery Terms</label>
+              <input type="text" required value={form.deliveryTerms} onChange={(e) => setForm({ ...form, deliveryTerms: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Payment Terms</label>
-              <input type="text" required value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Payment Terms</label>
+              <input type="text" required value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 p-3.5">
+          <div className="rounded-lg border border-[#d8e2dc] p-3.5 dark:border-[#1f4236]">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">PO Items</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">PO Items</span>
               <button
                 type="button"
                 onClick={() => setLines([...lines, { itemId: '', orderedQty: 1, unitId: '', unitPrice: 0 }])}
-                className="text-xs font-semibold text-cyan-700"
+                className="text-xs font-semibold text-emerald-700 dark:text-green-300"
               >
                 + Add Item
               </button>
@@ -412,7 +412,7 @@ export const PurchaseOrdersPage: React.FC = () => {
                       };
                       setLines(copy);
                     }}
-                    className="col-span-6 rounded border border-slate-200 px-2 py-1.5"
+                    className="col-span-6 rounded border border-[#d8e2dc] px-2 py-1.5 dark:border-[#1f4236]"
                   >
                     <option value="">Select Item...</option>
                     {master?.items.map((it) => (
@@ -433,7 +433,7 @@ export const PurchaseOrdersPage: React.FC = () => {
                       copy[idx].orderedQty = Number(e.target.value);
                       setLines(copy);
                     }}
-                    className="col-span-2 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                    className="col-span-2 rounded border border-[#d8e2dc] px-2 py-1.5 tabular-nums dark:border-[#1f4236]"
                   />
                   <input
                     type="number"
@@ -447,13 +447,13 @@ export const PurchaseOrdersPage: React.FC = () => {
                       copy[idx].unitPrice = Number(e.target.value);
                       setLines(copy);
                     }}
-                    className="col-span-3 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                    className="col-span-3 rounded border border-[#d8e2dc] px-2 py-1.5 tabular-nums dark:border-[#1f4236]"
                   />
                   <button
                     type="button"
                     disabled={lines.length === 1}
                     onClick={() => setLines(lines.filter((_, i) => i !== idx))}
-                    className="col-span-1 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                    className="col-span-1 text-slate-400 hover:text-red-600 disabled:opacity-30 dark:text-orange-200"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -463,8 +463,8 @@ export const PurchaseOrdersPage: React.FC = () => {
           </div>
 
           <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Create Purchase Order</button>
+            <button type="button" onClick={() => setCreateOpen(false)} className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]">Cancel</button>
+            <button type="submit" className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600">Create Purchase Order</button>
           </div>
         </form>
       </Modal>
@@ -488,44 +488,44 @@ export const PurchaseOrdersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => exportSinglePo(detail, 'excel')}
-                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel
               </button>
               <button
                 type="button"
                 onClick={() => exportSinglePo(detail, 'pdf')}
-                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300"
               >
                 <FileText className="h-3.5 w-3.5" /> Export PDF
               </button>
             </div>
-            <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-3">
+            <div className="grid gap-3 rounded-lg border border-[#d8e2dc] bg-slate-50 p-3.5 sm:grid-cols-3 dark:border-[#1f4236] dark:bg-[#142d24]">
               <div>
-                <span className="block text-slate-500">PO Date / Expected</span>
-                <span className="font-mono font-semibold text-slate-900">
+                <span className="block text-slate-500 dark:text-[#e2ebe6]">PO Date / Expected</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">
                   {formatDate(detail.po_date)} → {formatDate(detail.expected_delivery_date)}
                 </span>
               </div>
               <div>
-                <span className="block text-slate-500">Terms</span>
-                <span className="font-semibold text-slate-900">
+                <span className="block text-slate-500 dark:text-[#e2ebe6]">Terms</span>
+                <span className="font-semibold text-slate-900 dark:text-white">
                   {detail.incoterms} · {detail.payment_terms}
                 </span>
               </div>
               <div className="sm:text-right">
-                <span className="block text-slate-500">Total Value</span>
-                <span className="font-mono font-bold text-slate-900">
+                <span className="block text-slate-500 dark:text-[#e2ebe6]">Total Value</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">
                   {formatCurrency(detail.total_amount, detail.currency)} ({formatCurrency(detail.total_amount_npr)})
                 </span>
               </div>
             </div>
 
             <div>
-              <h4 className="mb-2 font-semibold text-slate-800">Line Items & Outstanding Quantities</h4>
+              <h4 className="mb-2 font-semibold text-slate-800 dark:text-white">Line Items & Outstanding Quantities</h4>
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
+                  <tr className="border-b border-[#d8e2dc] text-slate-500 dark:border-[#1f4236] dark:text-[#e2ebe6]">
                     <th className="py-2 text-left">Item</th>
                     <th className="py-2 text-right">Ordered</th>
                     <th className="py-2 text-right">Received (GRN)</th>
@@ -534,15 +534,15 @@ export const PurchaseOrdersPage: React.FC = () => {
                     <th className="py-2 text-right">Line Total</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#eef3f0] dark:divide-[#1a382d]">
                   {detail.items.map((it) => (
                     <tr key={it.id}>
-                      <td className="py-2 font-medium text-slate-900">
-                        <span className="font-mono text-slate-500">{it.item_code}</span> · {it.item_name}
+                      <td className="py-2 font-medium text-slate-900 dark:text-white">
+                        <span className="font-mono text-slate-500 dark:text-[#e2ebe6]">{it.item_code}</span> · {it.item_name}
                       </td>
                       <td className="py-2 text-right font-mono">{formatNumber(it.ordered_qty)} {it.unit_symbol}</td>
-                      <td className="py-2 text-right font-mono text-emerald-700">{formatNumber(it.received_qty)}</td>
-                      <td className="py-2 text-right font-mono font-semibold text-amber-700">{formatNumber(it.outstanding_qty)}</td>
+                      <td className="py-2 text-right font-mono text-emerald-700 dark:text-green-300">{formatNumber(it.received_qty)}</td>
+                      <td className="py-2 text-right font-mono font-semibold text-amber-700 dark:text-orange-300">{formatNumber(it.outstanding_qty)}</td>
                       <td className="py-2 text-right font-mono">{formatCurrency(it.unit_price, detail.currency)}</td>
                       <td className="py-2 text-right font-mono font-semibold">{formatCurrency(it.line_total, detail.currency)}</td>
                     </tr>
@@ -552,10 +552,10 @@ export const PurchaseOrdersPage: React.FC = () => {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 p-3">
-                <h5 className="mb-2 font-semibold text-slate-800">LC / TT Payments ({detail.payments.length})</h5>
+              <div className="rounded-lg border border-[#d8e2dc] p-3 dark:border-[#1f4236]">
+                <h5 className="mb-2 font-semibold text-slate-800 dark:text-white">LC / TT Payments ({detail.payments.length})</h5>
                 {detail.payments.length === 0 ? (
-                  <p className="text-slate-400">No payments recorded</p>
+                  <p className="text-slate-400 dark:text-orange-200">No payments recorded</p>
                 ) : (
                   detail.payments.map((p) => (
                     <div key={p.payment_number} className="mb-1.5 flex items-center justify-between">
@@ -565,10 +565,10 @@ export const PurchaseOrdersPage: React.FC = () => {
                   ))
                 )}
               </div>
-              <div className="rounded-lg border border-slate-200 p-3">
-                <h5 className="mb-2 font-semibold text-slate-800">Shipments ({detail.shipments.length})</h5>
+              <div className="rounded-lg border border-[#d8e2dc] p-3 dark:border-[#1f4236]">
+                <h5 className="mb-2 font-semibold text-slate-800 dark:text-white">Shipments ({detail.shipments.length})</h5>
                 {detail.shipments.length === 0 ? (
-                  <p className="text-slate-400">No shipments linked</p>
+                  <p className="text-slate-400 dark:text-orange-200">No shipments linked</p>
                 ) : (
                   detail.shipments.map((s) => (
                     <div key={s.shipment_number} className="mb-1.5 flex items-center justify-between">
@@ -578,10 +578,10 @@ export const PurchaseOrdersPage: React.FC = () => {
                   ))
                 )}
               </div>
-              <div className="rounded-lg border border-slate-200 p-3">
-                <h5 className="mb-2 font-semibold text-slate-800">GRN Receipts ({detail.grns.length})</h5>
+              <div className="rounded-lg border border-[#d8e2dc] p-3 dark:border-[#1f4236]">
+                <h5 className="mb-2 font-semibold text-slate-800 dark:text-white">GRN Receipts ({detail.grns.length})</h5>
                 {detail.grns.length === 0 ? (
-                  <p className="text-slate-400">No GRNs posted</p>
+                  <p className="text-slate-400 dark:text-orange-200">No GRNs posted</p>
                 ) : (
                   detail.grns.map((g) => (
                     <div key={g.grn_number} className="mb-1.5 flex items-center justify-between">

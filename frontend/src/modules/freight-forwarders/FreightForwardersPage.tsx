@@ -59,27 +59,27 @@ export const FreightForwardersPage: React.FC = () => {
       header: 'Code',
       sortable: true,
       sortValue: (r) => r.code,
-      render: (r) => <span className="font-mono text-xs font-semibold text-slate-900">{r.code}</span>,
+      render: (r) => <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{r.code}</span>,
     },
     {
       key: 'name',
       header: 'Forwarder Name',
       sortable: true,
       sortValue: (r) => r.name,
-      render: (r) => <span className="font-medium text-slate-900">{r.name}</span>,
+      render: (r) => <span className="font-medium text-slate-900 dark:text-white">{r.name}</span>,
     },
     {
       key: 'address',
       header: 'Address',
-      render: (r) => <span className="text-xs text-slate-600">{r.address}</span>,
+      render: (r) => <span className="text-xs text-slate-600 dark:text-[#e2ebe6]">{r.address}</span>,
     },
     {
       key: 'contact',
       header: 'Contact & Email',
       render: (r) => (
         <div className="text-xs">
-          <span className="block font-medium text-slate-800">{r.contact_person} · {r.phone}</span>
-          <span className="block text-slate-500">{r.email}</span>
+          <span className="block font-medium text-slate-800 dark:text-white">{r.contact_person} · {r.phone}</span>
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">{r.email}</span>
         </div>
       ),
     },
@@ -103,7 +103,7 @@ export const FreightForwardersPage: React.FC = () => {
               });
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
           >
             <Pencil className="h-3.5 w-3.5" /> Edit
           </button>
@@ -131,7 +131,7 @@ export const FreightForwardersPage: React.FC = () => {
                 setForm({ id: '', code: nextCode, name: '', address: '', contactPerson: '', phone: '', email: '' });
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" />
               Add Forwarder
@@ -165,32 +165,32 @@ export const FreightForwardersPage: React.FC = () => {
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={form.id ? 'Edit Freight Forwarder' : 'New Freight Forwarder'}>
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Code (Auto)</label>
-            <input type="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold" placeholder="FF-0001" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Code (Auto)</label>
+            <input type="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] bg-slate-50 px-3 py-2 font-mono text-sm font-semibold dark:border-[#1f4236] dark:bg-[#142d24]" placeholder="FF-0001" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Forwarder Name</label>
-            <input type="text" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Forwarder Name</label>
+            <input type="text" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Address</label>
-            <input type="text" required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Address</label>
+            <input type="text" required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Contact Person</label>
-            <input type="text" required value={form.contactPerson} onChange={(e) => setForm({ ...form, contactPerson: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Contact Person</label>
+            <input type="text" required value={form.contactPerson} onChange={(e) => setForm({ ...form, contactPerson: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Phone</label>
-            <input type="text" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Phone</label>
+            <input type="text" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Email</label>
-            <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Email</label>
+            <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Save Forwarder</button>
+            <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]">Cancel</button>
+            <button type="submit" className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600">Save Forwarder</button>
           </div>
         </form>
       </Modal>

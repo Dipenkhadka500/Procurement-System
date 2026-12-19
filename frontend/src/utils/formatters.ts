@@ -47,7 +47,7 @@ export function exportRowsToPdf(
 ): void {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   doc.setFontSize(14);
-  doc.text(`DIPEN SYSTEM — ${title}`, 40, 40);
+  doc.text(`Yantra — ${title}`, 40, 40);
   doc.setFontSize(9);
   doc.text(`Generated: ${new Date().toLocaleString()}`, 40, 56);
 
@@ -72,7 +72,7 @@ export function exportRowsToPdf(
     head: [headers.map((h) => h.replace(/_/g, ' ').toUpperCase())],
     body,
     styles: { fontSize: 7.5, cellPadding: 4 },
-    headStyles: { fillColor: [11, 25, 44], textColor: [255, 255, 255] },
+    headStyles: { fillColor: [13, 43, 34], textColor: [255, 255, 255] },
   });
 
   doc.save(`${fileName}.pdf`);
@@ -88,7 +88,7 @@ export function exportVoucherToExcel(
   headerFields: VoucherField[],
   lineItems: Array<Record<string, unknown>>,
   fileName: string,
-  subtitle = 'Birat Healthcare Industries Pvt. Ltd — DIPEN SYSTEM ERP'
+  subtitle = 'Birat Healthcare Industries Pvt. Ltd — Yantra ERP'
 ): void {
   const sheetRows: Array<Array<string | number>> = [
     [subtitle],
@@ -125,10 +125,10 @@ export function exportVoucherToPdf(
   headerFields: VoucherField[],
   lineItems: Array<Record<string, unknown>>,
   fileName: string,
-  subtitle = 'Birat Healthcare Industries Pvt. Ltd — DIPEN SYSTEM ERP'
+  subtitle = 'Birat Healthcare Industries Pvt. Ltd — Yantra ERP'
 ): void {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-  doc.setFillColor(11, 25, 44);
+  doc.setFillColor(13, 43, 34);
   doc.rect(0, 0, doc.internal.pageSize.getWidth(), 68, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(11);
@@ -136,7 +136,7 @@ export function exportVoucherToPdf(
   doc.setFontSize(15);
   doc.text(title, 36, 48);
 
-  doc.setTextColor(30, 41, 59);
+  doc.setTextColor(15, 36, 29);
   doc.setFontSize(8.5);
   doc.text(`Generated: ${new Date().toLocaleString()}`, 36, 86);
 
@@ -157,11 +157,11 @@ export function exportVoucherToPdf(
     startY: 98,
     body: metaBody,
     theme: 'grid',
-    styles: { fontSize: 8.5, cellPadding: 5, textColor: [30, 41, 59] },
+    styles: { fontSize: 8.5, cellPadding: 5, textColor: [15, 36, 29] },
     columnStyles: {
-      0: { fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 115 },
+      0: { fontStyle: 'bold', fillColor: [233, 239, 235], cellWidth: 115 },
       1: { cellWidth: 145 },
-      2: { fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 115 },
+      2: { fontStyle: 'bold', fillColor: [233, 239, 235], cellWidth: 115 },
       3: { cellWidth: 145 },
     },
   });
@@ -181,7 +181,7 @@ export function exportVoucherToPdf(
         })
       ),
       styles: { fontSize: 8, cellPadding: 4.5 },
-      headStyles: { fillColor: [11, 25, 44], textColor: [255, 255, 255] },
+      headStyles: { fillColor: [13, 43, 34], textColor: [255, 255, 255] },
     });
   }
 

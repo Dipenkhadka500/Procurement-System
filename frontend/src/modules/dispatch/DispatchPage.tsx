@@ -143,8 +143,8 @@ export const DispatchPage: React.FC = () => {
       sortValue: (d) => d.dispatch_number,
       render: (d) => (
         <div>
-          <span className="block font-mono text-xs font-semibold text-slate-900">{d.dispatch_number}</span>
-          <span className="block font-mono text-[11px] text-cyan-700">Challan: {d.delivery_challan_number}</span>
+          <span className="block font-mono text-xs font-semibold text-slate-900 dark:text-white">{d.dispatch_number}</span>
+          <span className="block font-mono text-[11px] text-emerald-700 dark:text-green-300">Challan: {d.delivery_challan_number}</span>
         </div>
       ),
     },
@@ -153,8 +153,8 @@ export const DispatchPage: React.FC = () => {
       header: 'Customer & Warehouse',
       render: (d) => (
         <div>
-          <span className="block font-medium text-slate-900">{d.customer_name}</span>
-          <span className="block text-xs text-slate-500">{formatDate(d.dispatch_date)} · {d.warehouse_name}</span>
+          <span className="block font-medium text-slate-900 dark:text-white">{d.customer_name}</span>
+          <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">{formatDate(d.dispatch_date)} · {d.warehouse_name}</span>
         </div>
       ),
     },
@@ -163,8 +163,8 @@ export const DispatchPage: React.FC = () => {
       header: 'Vehicle & Driver',
       render: (d) => (
         <div className="text-xs">
-          <span className="block font-mono font-semibold text-slate-800">{d.vehicle_number}</span>
-          <span className="block text-slate-500">{d.driver_name} · {d.driver_phone}</span>
+          <span className="block font-mono font-semibold text-slate-800 dark:text-white">{d.vehicle_number}</span>
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">{d.driver_name} · {d.driver_phone}</span>
         </div>
       ),
     },
@@ -185,7 +185,7 @@ export const DispatchPage: React.FC = () => {
       key: 'value',
       header: 'Total Value',
       align: 'right',
-      render: (d) => <span className="font-mono text-xs font-semibold text-slate-900">{formatCurrency(d.total_value_npr)}</span>,
+      render: (d) => <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{formatCurrency(d.total_value_npr)}</span>,
     },
     {
       key: 'status',
@@ -202,7 +202,7 @@ export const DispatchPage: React.FC = () => {
             type="button"
             onClick={() => exportDispatchVoucher(d, 'excel')}
             title="Export Dispatch Voucher (Excel)"
-            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
           </button>
@@ -210,7 +210,7 @@ export const DispatchPage: React.FC = () => {
             type="button"
             onClick={() => exportDispatchVoucher(d, 'pdf')}
             title="Export Dispatch Voucher (PDF)"
-            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300"
           >
             <FileText className="h-3.5 w-3.5" />
           </button>
@@ -229,7 +229,7 @@ export const DispatchPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" />
               Confirm New Dispatch
@@ -268,46 +268,46 @@ export const DispatchPage: React.FC = () => {
         <form onSubmit={handleDispatch} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Customer / Hospital</label>
-              <select required value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Customer / Hospital</label>
+              <select required value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]">
                 {master?.customers.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Dispatch Warehouse</label>
-              <select required value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Dispatch Warehouse</label>
+              <select required value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]">
                 {master?.warehouses.map((w) => (
                   <option key={w.id} value={w.id}>{w.name}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Dispatch Date</label>
-              <input type="date" required value={form.dispatchDate} onChange={(e) => setForm({ ...form, dispatchDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Dispatch Date</label>
+              <input type="date" required value={form.dispatchDate} onChange={(e) => setForm({ ...form, dispatchDate: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Vehicle Number</label>
-              <input type="text" required value={form.vehicleNumber} onChange={(e) => setForm({ ...form, vehicleNumber: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="KO 1 KHA 4492" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Vehicle Number</label>
+              <input type="text" required value={form.vehicleNumber} onChange={(e) => setForm({ ...form, vehicleNumber: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" placeholder="KO 1 KHA 4492" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Driver Name</label>
-              <input type="text" required value={form.driverName} onChange={(e) => setForm({ ...form, driverName: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Driver Name</label>
+              <input type="text" required value={form.driverName} onChange={(e) => setForm({ ...form, driverName: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Driver Phone</label>
-              <input type="text" required value={form.driverPhone} onChange={(e) => setForm({ ...form, driverPhone: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Driver Phone</label>
+              <input type="text" required value={form.driverPhone} onChange={(e) => setForm({ ...form, driverPhone: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 p-3.5">
+          <div className="rounded-lg border border-[#d8e2dc] p-3.5 dark:border-[#1f4236]">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">Dispatch Products</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Dispatch Products</span>
               <button
                 type="button"
                 onClick={() => setLines([...lines, { itemId: '', quantity: 1, unitRate: 0, batchNumber: '' }])}
-                className="text-xs font-semibold text-cyan-700"
+                className="text-xs font-semibold text-emerald-700 dark:text-green-300"
               >
                 + Add Product
               </button>
@@ -324,7 +324,7 @@ export const DispatchPage: React.FC = () => {
                       copy[idx] = { ...copy[idx], itemId: e.target.value, unitRate: chosen?.standard_rate || 0 };
                       setLines(copy);
                     }}
-                    className="col-span-6 rounded border border-slate-200 px-2 py-1.5"
+                    className="col-span-6 rounded border border-[#d8e2dc] px-2 py-1.5 dark:border-[#1f4236]"
                   >
                     <option value="">Select Product...</option>
                     {master?.items.map((it) => (
@@ -342,7 +342,7 @@ export const DispatchPage: React.FC = () => {
                       copy[idx].quantity = Number(e.target.value);
                       setLines(copy);
                     }}
-                    className="col-span-3 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                    className="col-span-3 rounded border border-[#d8e2dc] px-2 py-1.5 tabular-nums dark:border-[#1f4236]"
                     placeholder="Qty"
                   />
                   <input
@@ -355,7 +355,7 @@ export const DispatchPage: React.FC = () => {
                       copy[idx].unitRate = Number(e.target.value);
                       setLines(copy);
                     }}
-                    className="col-span-2 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                    className="col-span-2 rounded border border-[#d8e2dc] px-2 py-1.5 tabular-nums dark:border-[#1f4236]"
                     placeholder="Billing Rate"
                     title="Billing rate per base unit (posted to Inventory Ledger)"
                   />
@@ -363,7 +363,7 @@ export const DispatchPage: React.FC = () => {
                     type="button"
                     disabled={lines.length === 1}
                     onClick={() => setLines(lines.filter((_, i) => i !== idx))}
-                    className="col-span-1 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                    className="col-span-1 text-slate-400 hover:text-red-600 disabled:opacity-30 dark:text-orange-200"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -373,8 +373,8 @@ export const DispatchPage: React.FC = () => {
           </div>
 
           <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Confirm Dispatch & Deduct Stock</button>
+            <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]">Cancel</button>
+            <button type="submit" className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600">Confirm Dispatch & Deduct Stock</button>
           </div>
         </form>
       </Modal>

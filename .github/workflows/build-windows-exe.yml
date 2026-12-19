@@ -37,9 +37,9 @@ jobs:
         working-directory: desktop
         run: npx electron-builder --win nsis --x64 --config electron-builder.yml --publish never
 
-      - name: Upload DIPEN SYSTEM Windows Installer (.exe)
+      - name: Upload Yantra Windows Installer (.exe)
         uses: actions/upload-artifact@v4
         with:
-          name: DIPEN-SYSTEM-Windows-Installer
-          path: desktop/release/DIPEN-SYSTEM-Setup-*.exe
+          name: Yantra-Windows-Installer
+          path: desktop/release/Yantra-Setup-*.exe
           if-no-files-found: error

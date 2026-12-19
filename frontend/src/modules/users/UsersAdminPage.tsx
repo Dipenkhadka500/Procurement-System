@@ -564,9 +564,9 @@ export const UsersAdminPage: React.FC = () => {
       header: 'Username / Full Name',
       render: (u) => (
         <div>
-          <span className="font-mono text-xs font-semibold text-slate-900">{u.username}</span> ·{' '}
-          <span className="font-medium text-slate-900">{u.full_name}</span>
-          <span className="block text-xs text-slate-500">{u.email}</span>
+          <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{u.username}</span> ·{' '}
+          <span className="font-medium text-slate-900 dark:text-white">{u.full_name}</span>
+          <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">{u.email}</span>
         </div>
       ),
     },
@@ -578,7 +578,7 @@ export const UsersAdminPage: React.FC = () => {
           {(u.roles || '').split(', ').filter(Boolean).map((roleName) => (
             <span
               key={roleName}
-              className="rounded border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-800"
+              className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
             >
               {roleName}
             </span>
@@ -589,7 +589,7 @@ export const UsersAdminPage: React.FC = () => {
     {
       key: 'dept',
       header: 'Department',
-      render: (u) => <span className="text-xs text-slate-600">{u.department_name || '—'}</span>,
+      render: (u) => <span className="text-xs text-slate-600 dark:text-[#e2ebe6]">{u.department_name || '—'}</span>,
     },
     {
       key: 'status',
@@ -605,7 +605,7 @@ export const UsersAdminPage: React.FC = () => {
           <button
             type="button"
             onClick={() => openEditUser(u)}
-            className="inline-flex items-center gap-1 rounded border border-cyan-200 bg-cyan-50/60 px-2.5 py-1 text-xs font-medium text-cyan-800 hover:bg-cyan-100"
+            className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50/60 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-green-300"
           >
             <Edit2 className="h-3 w-3" /> Edit / Access
           </button>
@@ -613,7 +613,7 @@ export const UsersAdminPage: React.FC = () => {
             type="button"
             disabled={u.id === currentUser?.id}
             onClick={() => handleToggleUser(u)}
-            className="rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded border border-[#d8e2dc] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
           >
             {u.is_active === 1 ? 'Deactivate' : 'Activate'}
           </button>
@@ -637,7 +637,7 @@ export const UsersAdminPage: React.FC = () => {
       key: 'action',
       header: 'Module / Action',
       render: (a) => (
-        <span className="text-xs font-medium text-slate-800">
+        <span className="text-xs font-medium text-slate-800 dark:text-white">
           {a.module} · {a.action}
         </span>
       ),
@@ -645,7 +645,7 @@ export const UsersAdminPage: React.FC = () => {
     {
       key: 'details',
       header: 'Details',
-      render: (a) => <span className="text-xs text-slate-600">{a.details}</span>,
+      render: (a) => <span className="text-xs text-slate-600 dark:text-[#e2ebe6]">{a.details}</span>,
     },
   ];
 
@@ -661,7 +661,7 @@ export const UsersAdminPage: React.FC = () => {
                 type="button"
                 onClick={() => setTab('users')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  tab === 'users' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  tab === 'users' ? 'bg-white text-slate-900 shadow-sm dark:bg-[#0f221b] dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-[#e2ebe6] dark:hover:text-[#ebf5f0]'
                 }`}
               >
                 Users
@@ -670,7 +670,7 @@ export const UsersAdminPage: React.FC = () => {
                 type="button"
                 onClick={() => setTab('roles')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  tab === 'roles' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  tab === 'roles' ? 'bg-white text-slate-900 shadow-sm dark:bg-[#0f221b] dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-[#e2ebe6] dark:hover:text-[#ebf5f0]'
                 }`}
               >
                 Roles & Permissions
@@ -679,7 +679,7 @@ export const UsersAdminPage: React.FC = () => {
                 type="button"
                 onClick={() => setTab('rates')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  tab === 'rates' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  tab === 'rates' ? 'bg-white text-slate-900 shadow-sm dark:bg-[#0f221b] dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-[#e2ebe6] dark:hover:text-[#ebf5f0]'
                 }`}
               >
                 Exchange Rates
@@ -688,7 +688,7 @@ export const UsersAdminPage: React.FC = () => {
                 type="button"
                 onClick={() => setTab('audit')}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  tab === 'audit' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  tab === 'audit' ? 'bg-white text-slate-900 shadow-sm dark:bg-[#0f221b] dark:text-white' : 'text-slate-600 hover:text-slate-900 dark:text-[#e2ebe6] dark:hover:text-[#ebf5f0]'
                 }`}
               >
                 Audit Logs
@@ -699,7 +699,7 @@ export const UsersAdminPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openCreateUser}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-cyan-700"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
               >
                 <UserPlus className="h-4 w-4" /> Add User
               </button>
@@ -708,7 +708,7 @@ export const UsersAdminPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openCreateRole}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B192C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0d2b22] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
               >
                 <Plus className="h-4 w-4" /> Create Role
               </button>
@@ -763,22 +763,22 @@ export const UsersAdminPage: React.FC = () => {
             return (
               <div
                 key={role.id}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+                className="flex flex-col justify-between rounded-xl border border-[#d8e2dc] bg-white p-5 shadow-xs dark:border-[#1f4236] dark:bg-[#0f221b]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <Shield className="h-4 w-4 shrink-0 text-cyan-600" />
-                        <h3 className="truncate text-sm font-bold text-slate-900">{role.name}</h3>
+                        <Shield className="h-4 w-4 shrink-0 text-emerald-600 dark:text-green-300" />
+                        <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">{role.name}</h3>
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">{role.code}</p>
+                      <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-[#e2ebe6]">{role.code}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => openEditRole(role)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#d8e2dc] px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
                       >
                         <Edit2 className="h-3.5 w-3.5" /> Edit Permissions
                       </button>
@@ -787,7 +787,7 @@ export const UsersAdminPage: React.FC = () => {
                           type="button"
                           onClick={() => handleDeleteRole(role)}
                           title="Delete role"
-                          className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                          className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 dark:border-red-800/70 dark:hover:bg-red-950/60 dark:text-red-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -795,7 +795,7 @@ export const UsersAdminPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-2.5 text-xs leading-relaxed text-slate-600 dark:text-[#e2ebe6]">
                     {role.description || 'Custom role with tailored module access.'}
                   </p>
 
@@ -803,29 +803,29 @@ export const UsersAdminPage: React.FC = () => {
                     {grantedModules.slice(0, 6).map((mod) => (
                       <span
                         key={mod}
-                        className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                        className="rounded border border-[#d8e2dc] bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-[#f1f5f3]"
                       >
                         {mod}
                       </span>
                     ))}
                     {grantedModules.length > 6 && (
-                      <span className="rounded border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">
+                      <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300">
                         +{grantedModules.length - 6} more
                       </span>
                     )}
                     {grantedModules.length === 0 && (
-                      <span className="text-[11px] text-amber-700">No module permissions selected yet</span>
+                      <span className="text-[11px] text-amber-700 dark:text-orange-300">No module permissions selected yet</span>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                <div className="mt-4 flex items-center justify-between border-t border-[#e9efeb] pt-3 text-xs text-slate-500 dark:border-[#1b3a30] dark:text-[#e2ebe6]">
                   <span>
-                    <strong className="font-semibold text-slate-800">{role.permissionIds.length}</strong> /{' '}
+                    <strong className="font-semibold text-slate-800 dark:text-white">{role.permissionIds.length}</strong> /{' '}
                     {permissions.length} permissions enabled
                   </span>
                   <span>
-                    <strong className="font-semibold text-slate-800">{role.user_count || 0}</strong> assigned user(s)
+                    <strong className="font-semibold text-slate-800 dark:text-white">{role.user_count || 0}</strong> assigned user(s)
                   </span>
                 </div>
               </div>
@@ -840,13 +840,13 @@ export const UsersAdminPage: React.FC = () => {
           {/* Top Setup Card (matching reference design) */}
           <form
             onSubmit={handleSaveDateRate}
-            className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+            className="rounded-xl border border-[#d8e2dc] bg-white p-6 shadow-xs dark:border-[#1f4236] dark:bg-[#0f221b]"
           >
             <div className="mb-3">
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 Date–Wise Currency Exchange Rate Setup (Base: NPR)
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-[#e2ebe6]">
                 Configure exchange rates per effective date. Quotations, Purchase Orders, and Import LC/TT entries
                 automatically apply the rate for their transaction date (or the latest prior configured date).
               </p>
@@ -857,21 +857,21 @@ export const UsersAdminPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#2b5747] dark:bg-[#0f221b] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
               >
                 <Printer className="h-3.5 w-3.5" /> Print
               </button>
               <button
                 type="button"
                 onClick={handleExportFxExcel}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:bg-[#0f221b] dark:text-green-300 dark:hover:bg-emerald-950/60"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
               </button>
               <button
                 type="button"
                 onClick={handleExportFxPdf}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:bg-[#0f221b] dark:border-red-500/80 dark:text-red-300 dark:hover:bg-red-950/60"
               >
                 <FileDown className="h-3.5 w-3.5" /> PDF
               </button>
@@ -880,36 +880,36 @@ export const UsersAdminPage: React.FC = () => {
             {/* Effective Date + Status Banner */}
             <div className="mb-5 grid gap-3 lg:grid-cols-[260px_1fr] lg:items-end">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Effective Date <span className="text-rose-500">*</span>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+                  Effective Date <span className="text-rose-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="date"
                   required
                   value={fxDate}
                   onChange={(e) => setFxDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-[#1f4236] dark:text-white"
                 />
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs">
+              <div className="rounded-lg border border-[#d8e2dc] bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-[#1f4236]">
                 {fxLookupMeta.isExact ? (
-                  <div className="flex items-center gap-2 text-emerald-700">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-green-300">
                     <Check className="h-4 w-4 shrink-0" />
                     <span>
                       <strong className="font-semibold">Custom rate saved for {fxDate}</strong>{' '}
-                      <span className="text-slate-600">
+                      <span className="text-slate-600 dark:text-[#e2ebe6]">
                         Adjust values below and click Save to update locked rates for this date.
                       </span>
                     </span>
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                    <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-orange-300">
                       <History className="h-3.5 w-3.5 shrink-0" />
                       No custom rate saved for {fxDate}
                     </span>
-                    <span className="text-slate-600">
+                    <span className="text-slate-600 dark:text-[#e2ebe6]">
                       {fxLookupMeta.sourceDate
                         ? `Pre-filled from Effective Prior Date (${fxLookupMeta.sourceDate}). Adjust and save to lock rates for this date.`
                         : 'Enter rates and save to establish the baseline for this date.'}
@@ -922,8 +922,8 @@ export const UsersAdminPage: React.FC = () => {
             {/* 6-Column Currency Rate Inputs */}
             <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  1 USD (NPR) <span className="text-rose-500">*</span>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+                  1 USD (NPR) <span className="text-rose-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="number"
@@ -932,12 +932,12 @@ export const UsersAdminPage: React.FC = () => {
                   required
                   value={fxForm.usdRate}
                   onChange={(e) => setFxForm({ ...fxForm, usdRate: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none dark:border-[#1f4236] dark:text-white"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  1 INR (NPR) <span className="text-rose-500">*</span>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+                  1 INR (NPR) <span className="text-rose-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="number"
@@ -946,12 +946,12 @@ export const UsersAdminPage: React.FC = () => {
                   required
                   value={fxForm.inrRate}
                   onChange={(e) => setFxForm({ ...fxForm, inrRate: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none dark:border-[#1f4236] dark:text-white"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  1 EUR (NPR) <span className="text-rose-500">*</span>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+                  1 EUR (NPR) <span className="text-rose-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="number"
@@ -960,12 +960,12 @@ export const UsersAdminPage: React.FC = () => {
                   required
                   value={fxForm.eurRate}
                   onChange={(e) => setFxForm({ ...fxForm, eurRate: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none dark:border-[#1f4236] dark:text-white"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  1 GBP (NPR) <span className="text-rose-500">*</span>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+                  1 GBP (NPR) <span className="text-rose-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="number"
@@ -974,12 +974,12 @@ export const UsersAdminPage: React.FC = () => {
                   required
                   value={fxForm.gbpRate}
                   onChange={(e) => setFxForm({ ...fxForm, gbpRate: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none dark:border-[#1f4236] dark:text-white"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  1 CNY (NPR) <span className="text-rose-500">*</span>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+                  1 CNY (NPR) <span className="text-rose-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="number"
@@ -988,16 +988,16 @@ export const UsersAdminPage: React.FC = () => {
                   required
                   value={fxForm.cnyRate}
                   onChange={(e) => setFxForm({ ...fxForm, cnyRate: e.target.value })}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-emerald-600 focus:outline-none dark:border-[#1f4236] dark:text-white"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">Base (NPR)</label>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Base (NPR)</label>
                 <input
                   type="text"
                   readOnly
                   value="1.0000"
-                  className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-800 tabular-nums"
+                  className="w-full cursor-not-allowed rounded-lg border border-[#d8e2dc] bg-slate-50 px-3 py-2 font-mono text-sm font-semibold text-slate-800 tabular-nums dark:border-[#1f4236] dark:bg-[#142d24] dark:text-white"
                 />
               </div>
             </div>
@@ -1005,7 +1005,7 @@ export const UsersAdminPage: React.FC = () => {
             {/* Bottom Row: Remarks + Recalculate Checkbox + Load Today + Save */}
             <div className="grid gap-4 lg:grid-cols-2 lg:items-end">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
                   Remarks / NRB Reference Note
                 </label>
                 <input
@@ -1013,21 +1013,21 @@ export const UsersAdminPage: React.FC = () => {
                   value={fxForm.remarks}
                   onChange={(e) => setFxForm({ ...fxForm, remarks: e.target.value })}
                   placeholder="e.g. Nepal Rastra Bank Selling Rate"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none dark:border-[#1f4236] dark:text-white dark:placeholder:text-[#d5e3dc]"
                 />
               </div>
 
               <div className="flex flex-col items-start gap-2.5 lg:items-end">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-[#f1f5f3]">
                   <input
                     type="checkbox"
                     checked={fxForm.recalculateExisting}
                     onChange={(e) => setFxForm({ ...fxForm, recalculateExisting: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 dark:border-[#2b5747] dark:text-green-300"
                   />
                   <span>
                     Also recalculate existing Quotations, POs, LC/TT & Stock entries dated{' '}
-                    <span className="font-mono font-semibold text-blue-600">{fxDate}</span>
+                    <span className="font-mono font-semibold text-emerald-700 dark:text-green-300">{fxDate}</span>
                   </span>
                 </label>
 
@@ -1035,14 +1035,14 @@ export const UsersAdminPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setFxDate(todayIso())}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#2b5747] dark:bg-[#0f221b] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
                   >
                     <Calendar className="h-3.5 w-3.5" /> Load Today
                   </button>
                   <button
                     type="submit"
                     disabled={savingFx}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
                   >
                     <Save className="h-3.5 w-3.5" />
                     {savingFx ? 'Saving...' : 'Save Exchange Rate for Date'}
@@ -1053,24 +1053,24 @@ export const UsersAdminPage: React.FC = () => {
           </form>
 
           {/* Bottom Register Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="rounded-xl border border-[#d8e2dc] bg-white p-6 shadow-xs dark:border-[#1f4236] dark:bg-[#0f221b]">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Configured Date–Wise Exchange Rate Register
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-[#e2ebe6]">
                   Sorted latest date first. Click Edit to load or modify any date&apos;s rates.
                 </p>
               </div>
               <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-orange-200" />
                 <input
                   type="text"
                   value={fxSearch}
                   onChange={(e) => setFxSearch(e.target.value)}
                   placeholder="Search by date, rate or remarks..."
-                  className="w-full rounded-lg border border-slate-200 py-2 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#d8e2dc] py-2 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none dark:border-[#1f4236] dark:text-white dark:placeholder:text-[#d5e3dc]"
                 />
               </div>
             </div>
@@ -1078,7 +1078,7 @@ export const UsersAdminPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-y border-slate-200 bg-slate-50/70 text-[11px] font-semibold text-slate-600">
+                  <tr className="border-y border-[#d8e2dc] bg-slate-50/70 text-[11px] font-semibold text-slate-600 dark:border-[#1f4236] dark:text-[#e2ebe6]">
                     <th className="px-3 py-2.5">Effective Date</th>
                     <th className="px-3 py-2.5 text-right">1 USD</th>
                     <th className="px-3 py-2.5 text-right">1 INR</th>
@@ -1091,39 +1091,39 @@ export const UsersAdminPage: React.FC = () => {
                     <th className="px-3 py-2.5 text-right print:hidden">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#eef3f0] dark:divide-[#1a382d]">
                   {filteredFxHistory.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="px-3 py-8 text-center text-xs text-slate-400">
+                      <td colSpan={10} className="px-3 py-8 text-center text-xs text-slate-400 dark:text-orange-200">
                         No exchange rate entries matched your search.
                       </td>
                     </tr>
                   ) : (
                     filteredFxHistory.map((row) => (
                       <tr key={row.id} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-3 font-mono font-semibold text-blue-600 whitespace-nowrap">
+                        <td className="px-3 py-3 font-mono font-semibold text-emerald-700 whitespace-nowrap dark:text-green-300">
                           {row.effective_date}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums dark:text-white">
                           {formatFxRate(row.usd_rate, 2)}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums dark:text-white">
                           {formatFxRate(row.inr_rate, 4)}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums dark:text-white">
                           {formatFxRate(row.eur_rate, 2)}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums dark:text-white">
                           {formatFxRate(row.gbp_rate, 2)}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                        <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums dark:text-white">
                           {formatFxRate(row.cny_rate, 2)}
                         </td>
-                        <td className="px-3 py-3 text-slate-700">{row.remarks || '—'}</td>
-                        <td className="px-3 py-3 font-mono text-slate-600">
+                        <td className="px-3 py-3 text-slate-700 dark:text-[#f1f5f3]">{row.remarks || '—'}</td>
+                        <td className="px-3 py-3 font-mono text-slate-600 dark:text-[#e2ebe6]">
                           {row.updated_by_name || 'system'}
                         </td>
-                        <td className="px-3 py-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                        <td className="px-3 py-3 font-mono text-[11px] text-slate-500 whitespace-nowrap dark:text-[#e2ebe6]">
                           {formatDateTimeDisplay(row.updated_at)}
                         </td>
                         <td className="px-3 py-3 text-right print:hidden">
@@ -1132,7 +1132,7 @@ export const UsersAdminPage: React.FC = () => {
                               type="button"
                               onClick={() => handleEditFxRow(row)}
                               title={`Edit rates for ${row.effective_date}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-500 text-blue-600 hover:bg-blue-50"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-green-300 dark:hover:bg-emerald-950/60"
                             >
                               <Edit2 className="h-3.5 w-3.5" />
                             </button>
@@ -1141,7 +1141,7 @@ export const UsersAdminPage: React.FC = () => {
                               disabled={fxHistory.length <= 1}
                               onClick={() => handleDeleteFxRow(row)}
                               title={`Delete rates for ${row.effective_date}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-500/80 dark:text-red-300 dark:hover:bg-red-950/60"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1190,8 +1190,8 @@ export const UsersAdminPage: React.FC = () => {
       >
         <form onSubmit={handleSaveUser} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Username (Login ID) <span className="text-rose-500">*</span>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+              Username (Login ID) <span className="text-rose-500 dark:text-red-400">*</span>
             </label>
             <input
               type="text"
@@ -1200,12 +1200,12 @@ export const UsersAdminPage: React.FC = () => {
               value={userForm.username}
               onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
               placeholder="e.g. ramesh.store"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Full Name <span className="text-rose-500">*</span>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+              Full Name <span className="text-rose-500 dark:text-red-400">*</span>
             </label>
             <input
               type="text"
@@ -1214,12 +1214,12 @@ export const UsersAdminPage: React.FC = () => {
               value={userForm.fullName}
               onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })}
               placeholder="e.g. Ramesh Shrestha"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Email <span className="text-rose-500">*</span>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+              Email <span className="text-rose-500 dark:text-red-400">*</span>
             </label>
             <input
               type="email"
@@ -1227,12 +1227,12 @@ export const UsersAdminPage: React.FC = () => {
               value={userForm.email}
               onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
               placeholder="user@company.com"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
-              <KeyRound className="h-3.5 w-3.5 text-cyan-600" />
+            <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+              <KeyRound className="h-3.5 w-3.5 text-emerald-600 dark:text-green-300" />
               {editingUserId ? 'New Password (leave blank to keep)' : 'Login Password *'}
             </label>
             <input
@@ -1242,25 +1242,25 @@ export const UsersAdminPage: React.FC = () => {
               value={userForm.password}
               onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
               placeholder={editingUserId ? 'Enter new password to reset' : 'Min. 6 characters'}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Phone</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Phone</label>
             <input
               type="text"
               value={userForm.phone}
               onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
               placeholder="+977-98..."
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Department</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Department</label>
             <select
               value={userForm.departmentId}
               onChange={(e) => setUserForm({ ...userForm, departmentId: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
             >
               <option value="">Select Department...</option>
               {master?.departments.map((d) => (
@@ -1272,8 +1272,8 @@ export const UsersAdminPage: React.FC = () => {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              Assign Role(s) <span className="text-rose-500">*</span>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+              Assign Role(s) <span className="text-rose-500 dark:text-red-400">*</span>
             </label>
             <div className="grid gap-2 sm:grid-cols-2">
               {roles.map((r) => {
@@ -1283,19 +1283,19 @@ export const UsersAdminPage: React.FC = () => {
                     key={r.id}
                     className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-xs transition-colors ${
                       checked
-                        ? 'border-cyan-600 bg-cyan-50/70 text-slate-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-emerald-600 bg-emerald-50/70 text-slate-900 dark:bg-emerald-950/45 dark:text-white'
+                        : 'border-[#d8e2dc] bg-white text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:bg-[#0f221b] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleUserRoleSelection(r.id)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 dark:border-[#2b5747] dark:text-green-300"
                     />
                     <div className="min-w-0">
                       <span className="block font-semibold">{r.name}</span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-[11px] text-slate-500 dark:text-[#e2ebe6]">
                         {r.permissionIds.length} permission(s)
                       </span>
                     </div>
@@ -1305,8 +1305,8 @@ export const UsersAdminPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-            <span className="block text-[11px] font-semibold text-slate-600">
+          <div className="sm:col-span-2 rounded-lg border border-[#d8e2dc] bg-slate-50 px-3.5 py-2.5 dark:border-[#1f4236] dark:bg-[#142d24]">
+            <span className="block text-[11px] font-semibold text-slate-600 dark:text-[#e2ebe6]">
               Granted Module Access Preview
             </span>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -1314,13 +1314,13 @@ export const UsersAdminPage: React.FC = () => {
                 userModalGrantedModules.map((mod) => (
                   <span
                     key={mod}
-                    className="rounded border border-cyan-200 bg-white px-2 py-0.5 text-[11px] font-medium text-cyan-800"
+                    className="rounded border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-[#0f221b] dark:text-green-300"
                   >
                     {mod}
                   </span>
                 ))
               ) : (
-                <span className="text-[11px] text-amber-700">
+                <span className="text-[11px] text-amber-700 dark:text-orange-300">
                   Select a role above to preview permitted modules.
                 </span>
               )}
@@ -1329,13 +1329,13 @@ export const UsersAdminPage: React.FC = () => {
 
           {editingUserId && (
             <div className="sm:col-span-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-[#f1f5f3]">
                 <input
                   type="checkbox"
                   disabled={editingUserId === currentUser?.id}
                   checked={userForm.isActive}
                   onChange={(e) => setUserForm({ ...userForm, isActive: e.target.checked })}
-                  className="h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                  className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 dark:border-[#2b5747] dark:text-green-300"
                 />
                 Account Active (allow sign in)
               </label>
@@ -1346,13 +1346,13 @@ export const UsersAdminPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setUserModalOpen(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
               {editingUserId ? 'Save Changes' : 'Create User'}
             </button>
@@ -1370,8 +1370,8 @@ export const UsersAdminPage: React.FC = () => {
         <form onSubmit={handleSaveRole} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Role Name <span className="text-rose-500">*</span>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
+                Role Name <span className="text-rose-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -1380,42 +1380,42 @@ export const UsersAdminPage: React.FC = () => {
                 value={roleForm.name}
                 onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
                 placeholder="e.g. Accounts Officer"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Role Code (optional)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Role Code (optional)</label>
               <input
                 type="text"
                 disabled={Boolean(editingRoleId)}
                 value={roleForm.code}
                 onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value })}
                 placeholder="Auto-generated e.g. ACCOUNTS_OFFICER"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm focus:border-cyan-600 focus:outline-none disabled:bg-slate-50"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-sm focus:border-emerald-600 focus:outline-none disabled:bg-slate-50 dark:border-[#1f4236]"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Description</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Description</label>
               <input
                 type="text"
                 value={roleForm.description}
                 onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })}
                 placeholder="Briefly describe which department or tasks use this role"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-cyan-600 focus:outline-none"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
               />
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-              <span className="text-xs font-bold text-slate-800">
+          <div className="rounded-xl border border-[#d8e2dc] dark:border-[#1f4236]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d8e2dc] bg-slate-50 px-4 py-2.5 dark:border-[#1f4236] dark:bg-[#142d24]">
+              <span className="text-xs font-bold text-slate-800 dark:text-white">
                 Choose Modules & Actions Allowed ({roleForm.permissionIds.length} / {permissions.length})
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setRoleForm((p) => ({ ...p, permissionIds: permissions.map((x) => x.id) }))}
-                  className="text-xs font-semibold text-cyan-700 hover:underline"
+                  className="text-xs font-semibold text-emerald-700 hover:underline dark:text-green-300"
                 >
                   Select All
                 </button>
@@ -1423,26 +1423,26 @@ export const UsersAdminPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setRoleForm((p) => ({ ...p, permissionIds: [] }))}
-                  className="text-xs font-semibold text-slate-600 hover:underline"
+                  className="text-xs font-semibold text-slate-600 hover:underline dark:text-[#e2ebe6]"
                 >
                   Clear All
                 </button>
               </div>
             </div>
 
-            <div className="max-h-[340px] divide-y divide-slate-100 overflow-y-auto px-4 py-2">
+            <div className="max-h-[340px] divide-y divide-[#eef3f0] overflow-y-auto px-4 py-2 dark:divide-[#1a382d]">
               {permissionsByModule.map(([modKey, perms]) => {
                 const allChecked = perms.every((p) => roleForm.permissionIds.includes(p.id));
                 return (
                   <div key={modKey} className="py-2.5">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">
                         {MODULE_LABELS[modKey] || modKey}
                       </span>
                       <button
                         type="button"
                         onClick={() => toggleModulePermissions(perms)}
-                        className="text-[11px] font-semibold text-cyan-700 hover:underline"
+                        className="text-[11px] font-semibold text-emerald-700 hover:underline dark:text-green-300"
                       >
                         {allChecked ? 'Uncheck module' : 'Check module'}
                       </button>
@@ -1455,21 +1455,21 @@ export const UsersAdminPage: React.FC = () => {
                             key={p.id}
                             className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
                               checked
-                                ? 'border-cyan-500 bg-cyan-50/60 text-slate-900'
-                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                ? 'border-emerald-600 bg-emerald-50/60 text-slate-900 dark:bg-emerald-950/40 dark:text-white'
+                                : 'border-[#d8e2dc] bg-white text-slate-600 hover:bg-slate-50 dark:border-[#1f4236] dark:bg-[#0f221b] dark:text-[#e2ebe6] dark:hover:bg-[#19382d]'
                             }`}
                           >
                             <input
                               type="checkbox"
                               checked={checked}
                               onChange={() => toggleRolePermission(p.id)}
-                              className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                              className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 dark:border-[#2b5747] dark:text-green-300"
                             />
                             <div className="min-w-0">
-                              <span className="block font-mono text-[11px] font-semibold text-slate-800">
+                              <span className="block font-mono text-[11px] font-semibold text-slate-800 dark:text-white">
                                 {p.code}
                               </span>
-                              <span className="block text-[11px] text-slate-500">{p.description}</span>
+                              <span className="block text-[11px] text-slate-500 dark:text-[#e2ebe6]">{p.description}</span>
                             </div>
                           </label>
                         );
@@ -1485,13 +1485,13 @@ export const UsersAdminPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setRoleModalOpen(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
               {editingRoleId ? 'Save Role Permissions' : 'Create Role'}
             </button>

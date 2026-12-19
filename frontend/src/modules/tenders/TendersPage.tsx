@@ -144,15 +144,15 @@ export const TendersPage: React.FC = () => {
       header: 'Tender No.',
       sortable: true,
       sortValue: (t) => t.tender_number,
-      render: (t) => <span className="font-mono text-xs font-semibold text-slate-900">{t.tender_number}</span>,
+      render: (t) => <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{t.tender_number}</span>,
     },
     {
       key: 'name',
       header: 'Tender & Authority',
       render: (t) => (
         <div>
-          <span className="block font-medium text-slate-900">{t.tender_name}</span>
-          <span className="block text-xs text-slate-500">
+          <span className="block font-medium text-slate-900 dark:text-white">{t.tender_name}</span>
+          <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">
             {t.organization_name} · {t.address}
           </span>
         </div>
@@ -163,8 +163,8 @@ export const TendersPage: React.FC = () => {
       header: 'Pub / Deadline',
       render: (t) => (
         <div className="font-mono text-xs">
-          <span className="block text-slate-500">Pub: {formatDate(t.publication_date)}</span>
-          <span className="block font-semibold text-slate-900">Due: {formatDate(t.submission_deadline)}</span>
+          <span className="block text-slate-500 dark:text-[#e2ebe6]">Pub: {formatDate(t.publication_date)}</span>
+          <span className="block font-semibold text-slate-900 dark:text-white">Due: {formatDate(t.submission_deadline)}</span>
         </div>
       ),
     },
@@ -187,7 +187,7 @@ export const TendersPage: React.FC = () => {
       align: 'right',
       render: (t) => (
         <div className="text-right text-xs">
-          <span className="block font-mono font-semibold text-slate-900">{formatCurrency(t.bid_security_amount)}</span>
+          <span className="block font-mono font-semibold text-slate-900 dark:text-white">{formatCurrency(t.bid_security_amount)}</span>
           <StatusBadge status={t.bid_security_status} />
         </div>
       ),
@@ -200,7 +200,7 @@ export const TendersPage: React.FC = () => {
           <select
             value={t.tender_result}
             onChange={(e) => handleResultUpdate(t, e.target.value as TenderRow['tender_result'])}
-            className="rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold"
+            className="rounded border border-[#d8e2dc] bg-white px-2.5 py-1 text-xs font-semibold dark:border-[#1f4236] dark:bg-[#0f221b]"
           >
             <option value="Pending">Pending</option>
             <option value="Win">Win (Sync Tracking)</option>
@@ -220,7 +220,7 @@ export const TendersPage: React.FC = () => {
             type="button"
             onClick={() => exportSingleTender(t, 'excel')}
             title="Export Tender Voucher Excel"
-            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+            className="rounded border border-[#d8e2dc] p-1 text-emerald-700 hover:bg-emerald-50 dark:border-[#1f4236] dark:text-green-300 dark:hover:bg-emerald-950/60"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
           </button>
@@ -228,7 +228,7 @@ export const TendersPage: React.FC = () => {
             type="button"
             onClick={() => exportSingleTender(t, 'pdf')}
             title="Export Tender Voucher PDF"
-            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+            className="rounded border border-[#d8e2dc] p-1 text-red-700 hover:bg-red-50 dark:border-[#1f4236] dark:text-red-300 dark:hover:bg-red-950/60"
           >
             <FileText className="h-3.5 w-3.5" />
           </button>
@@ -247,7 +247,7 @@ export const TendersPage: React.FC = () => {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" />
               Register Tender
@@ -285,46 +285,46 @@ export const TendersPage: React.FC = () => {
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Tender Number (Auto)</label>
-              <input type="text" value={form.tenderNumber} onChange={(e) => setForm({ ...form, tenderNumber: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold" placeholder="TND-83/84-0001" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Tender Number (Auto)</label>
+              <input type="text" value={form.tenderNumber} onChange={(e) => setForm({ ...form, tenderNumber: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] bg-slate-50 px-3 py-2 font-mono text-sm font-semibold dark:border-[#1f4236] dark:bg-[#142d24]" placeholder="TND-83/84-0001" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Tender Title</label>
-              <input type="text" required value={form.tenderName} onChange={(e) => setForm({ ...form, tenderName: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Tender Title</label>
+              <input type="text" required value={form.tenderName} onChange={(e) => setForm({ ...form, tenderName: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Procuring Entity / Organization</label>
-              <input type="text" required value={form.organizationName} onChange={(e) => setForm({ ...form, organizationName: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Procuring Entity / Organization</label>
+              <input type="text" required value={form.organizationName} onChange={(e) => setForm({ ...form, organizationName: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Contact Info</label>
-              <input type="text" required value={form.contactInfo} onChange={(e) => setForm({ ...form, contactInfo: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Contact Info</label>
+              <input type="text" required value={form.contactInfo} onChange={(e) => setForm({ ...form, contactInfo: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Address</label>
-              <input type="text" required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Address</label>
+              <input type="text" required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Publication Date</label>
-              <input type="date" required value={form.publicationDate} onChange={(e) => setForm({ ...form, publicationDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Publication Date</label>
+              <input type="date" required value={form.publicationDate} onChange={(e) => setForm({ ...form, publicationDate: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Submission Deadline</label>
-              <input type="date" required value={form.submissionDeadline} onChange={(e) => setForm({ ...form, submissionDeadline: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Submission Deadline</label>
+              <input type="date" required value={form.submissionDeadline} onChange={(e) => setForm({ ...form, submissionDeadline: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Bid Security Amount (NPR)</label>
-              <input type="number" min="0" step="any" value={form.bidSecurityAmount} onChange={(e) => setForm({ ...form, bidSecurityAmount: Number(e.target.value) })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Bid Security Amount (NPR)</label>
+              <input type="number" min="0" step="any" value={form.bidSecurityAmount} onChange={(e) => setForm({ ...form, bidSecurityAmount: Number(e.target.value) })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm tabular-nums dark:border-[#1f4236]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Bid Security & Result</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Bid Security & Result</label>
               <div className="grid grid-cols-2 gap-2">
-                <select value={form.bidSecurityStatus} onChange={(e) => setForm({ ...form, bidSecurityStatus: e.target.value as TenderRow['bid_security_status'] })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+                <select value={form.bidSecurityStatus} onChange={(e) => setForm({ ...form, bidSecurityStatus: e.target.value as TenderRow['bid_security_status'] })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]">
                   <option value="Pending">Pending</option>
                   <option value="Submitted">Submitted</option>
                   <option value="Released">Released</option>
                 </select>
-                <select value={form.tenderResult} onChange={(e) => setForm({ ...form, tenderResult: e.target.value as TenderRow['tender_result'] })} className="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+                <select value={form.tenderResult} onChange={(e) => setForm({ ...form, tenderResult: e.target.value as TenderRow['tender_result'] })} className="rounded-lg border border-[#d8e2dc] px-2 py-2 text-sm dark:border-[#1f4236]">
                   <option value="Pending">Pending</option>
                   <option value="Win">Win</option>
                   <option value="Lose">Lose</option>
@@ -333,13 +333,13 @@ export const TendersPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 p-3.5">
+          <div className="rounded-lg border border-[#d8e2dc] p-3.5 dark:border-[#1f4236]">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">Tender Items</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Tender Items</span>
               <button
                 type="button"
                 onClick={() => setItems([...items, { itemName: '', unitName: 'PCS', quantity: 100, rate: 0 }])}
-                className="text-xs font-semibold text-cyan-700"
+                className="text-xs font-semibold text-emerald-700 dark:text-green-300"
               >
                 + Add Item
               </button>
@@ -363,7 +363,7 @@ export const TendersPage: React.FC = () => {
                       }
                       setItems(copy);
                     }}
-                    className="col-span-4 rounded border border-slate-200 px-2 py-1.5"
+                    className="col-span-4 rounded border border-[#d8e2dc] px-2 py-1.5 dark:border-[#1f4236]"
                   >
                     <option value="">Custom / Pick Item...</option>
                     {master?.items.map((m) => (
@@ -380,7 +380,7 @@ export const TendersPage: React.FC = () => {
                       copy[idx].itemName = e.target.value;
                       setItems(copy);
                     }}
-                    className="col-span-3 rounded border border-slate-200 px-2 py-1.5"
+                    className="col-span-3 rounded border border-[#d8e2dc] px-2 py-1.5 dark:border-[#1f4236]"
                   />
                   <input
                     type="number"
@@ -393,7 +393,7 @@ export const TendersPage: React.FC = () => {
                       copy[idx].quantity = Number(e.target.value);
                       setItems(copy);
                     }}
-                    className="col-span-2 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                    className="col-span-2 rounded border border-[#d8e2dc] px-2 py-1.5 tabular-nums dark:border-[#1f4236]"
                   />
                   <input
                     type="number"
@@ -407,13 +407,13 @@ export const TendersPage: React.FC = () => {
                       copy[idx].rate = Number(e.target.value);
                       setItems(copy);
                     }}
-                    className="col-span-2 rounded border border-slate-200 px-2 py-1.5 tabular-nums"
+                    className="col-span-2 rounded border border-[#d8e2dc] px-2 py-1.5 tabular-nums dark:border-[#1f4236]"
                   />
                   <button
                     type="button"
                     disabled={items.length === 1}
                     onClick={() => setItems(items.filter((_, i) => i !== idx))}
-                    className="col-span-1 text-slate-400 hover:text-red-600 disabled:opacity-30"
+                    className="col-span-1 text-slate-400 hover:text-red-600 disabled:opacity-30 dark:text-orange-200"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -423,8 +423,8 @@ export const TendersPage: React.FC = () => {
           </div>
 
           <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
-            <button type="submit" className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Register Tender</button>
+            <button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]">Cancel</button>
+            <button type="submit" className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600">Register Tender</button>
           </div>
         </form>
       </Modal>

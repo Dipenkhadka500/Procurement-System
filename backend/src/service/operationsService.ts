@@ -2,10 +2,14 @@ import crypto from 'crypto';
 import { getDb, withTransaction } from '../../../database/db.ts';
 import { BadRequestError, ConflictError, NotFoundError } from '../exception/AppError.ts';
 import { getExchangeRateToNpr, logAudit, nextBomCode, nextDocNumber } from '../util/sequence.ts';
-import { postInventoryMovement } from './inventoryService.ts';
+import { getItemFifoRateMap, postInventoryMovement } from './inventoryService.ts';
 import type { AuthUser } from '../security/auth.ts';
 
 // ======================== BILL OF MATERIALS (BOM) ========================
+
+export function getBomItemFifoRates() {
+  return getItemFifoRateMap(getDb());
+}
 
 export function listBoms() {
   const db = getDb();
@@ -38,17 +42,106 @@ export function listBoms() {
   });
 }
 
-export function createBom(
-  payload: {
-    bomType?: 'WIP' | 'FG';
-    bomName: string;
-    finishedItemId: string;
-    notes?: string;
-    inputs: Array<{ itemId: string; quantity: number; rate: number }>;
-    outputs: Array<{ itemId: string; quantity: number; rate: number }>;
-  },
-  user: AuthUser
-) {
+interface BomLinePayload {
+  itemId: string;
+  quantity: number;
+  rate: number;
+  specWidth?: string | null;
+  specLength?: string | null;
+  specGsm?: string | null;
+  rateSource?: 'FIFO' | 'MANUAL';
+  overheadPerUnit?: number;
+  actualQty?: number | null;
+}
+
+interface BomPayload {
+  bomType?: 'WIP' | 'FG';
+  bomName: string;
+  finishedItemId: string;
+  notes?: string;
+  inputs: BomLinePayload[];
+  outputs: BomLinePayload[];
+}
+
+function computeBomSummary(payload: BomPayload) {
+  const totalInputCost = Number(payload.inputs.reduce((a, b) => a + b.quantity * b.rate, 0).toFixed(4));
+  let totalOutputBaseValue = 0;
+  let totalOverheadCost = 0;
+  let totalActualOutputQty = 0;
+
+  for (const out of payload.outputs) {
+    const effQty = out.actualQty !== undefined && out.actualQty !== null && out.actualQty > 0 ? Number(out.actualQty) : Number(out.quantity);
+    const ohUnit = Math.max(0, Number(out.overheadPerUnit || 0));
+    totalOutputBaseValue += effQty * Number(out.rate);
+    totalOverheadCost += effQty * ohUnit;
+    totalActualOutputQty += effQty;
+  }
+
+  const totalOutputValue = Number((totalOutputBaseValue + totalOverheadCost).toFixed(4));
+  const firstOut = payload.outputs[0];
+  const primaryOutQty =
+    firstOut.actualQty !== undefined && firstOut.actualQty !== null && firstOut.actualQty > 0
+      ? Number(firstOut.actualQty)
+      : Number(firstOut.quantity);
+
+  return {
+    totalInputCost,
+    totalOutputBaseValue: Number(totalOutputBaseValue.toFixed(4)),
+    totalOverheadCost: Number(totalOverheadCost.toFixed(4)),
+    totalActualOutputQty: Number(totalActualOutputQty.toFixed(4)),
+    totalOutputValue,
+    primaryOutQty,
+  };
+}
+
+function insertBomLines(db: ReturnType<typeof getDb>, bomId: string, payload: BomPayload) {
+  const insertItem = db.prepare(
+    `INSERT INTO bom_items
+      (id, bom_id, side, item_id, quantity, rate, amount, spec_width, spec_length, spec_gsm, rate_source, overhead_per_unit, actual_qty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+
+  for (const inp of payload.inputs) {
+    const amount = Number((inp.quantity * inp.rate).toFixed(4));
+    insertItem.run(
+      crypto.randomUUID(),
+      bomId,
+      'INPUT',
+      inp.itemId,
+      inp.quantity,
+      inp.rate,
+      amount,
+      inp.specWidth || null,
+      inp.specLength || null,
+      inp.specGsm || null,
+      inp.rateSource === 'MANUAL' ? 'MANUAL' : 'FIFO',
+      0,
+      null
+    );
+  }
+  for (const out of payload.outputs) {
+    const effQty = out.actualQty !== undefined && out.actualQty !== null && out.actualQty > 0 ? Number(out.actualQty) : Number(out.quantity);
+    const ohUnit = Math.max(0, Number(out.overheadPerUnit || 0));
+    const overallAmount = Number((effQty * (Number(out.rate) + ohUnit)).toFixed(4));
+    insertItem.run(
+      crypto.randomUUID(),
+      bomId,
+      'OUTPUT',
+      out.itemId,
+      out.quantity,
+      out.rate,
+      overallAmount,
+      out.specWidth || null,
+      out.specLength || null,
+      out.specGsm || null,
+      out.rateSource === 'MANUAL' ? 'MANUAL' : 'FIFO',
+      ohUnit,
+      effQty
+    );
+  }
+}
+
+export function createBom(payload: BomPayload, user: AuthUser) {
   return withTransaction((db) => {
     if (payload.inputs.length === 0 || payload.outputs.length === 0) {
       throw new BadRequestError('BOM must contain at least one input item and one output item');
@@ -57,39 +150,78 @@ export function createBom(
     const id = crypto.randomUUID();
     const bomType = payload.bomType === 'WIP' ? 'WIP' : 'FG';
     const bomCode = nextBomCode(db, bomType);
-    const totalInputCost = Number(payload.inputs.reduce((a, b) => a + b.quantity * b.rate, 0).toFixed(4));
-    const totalOutputValue = Number(payload.outputs.reduce((a, b) => a + b.quantity * b.rate, 0).toFixed(4));
-    const primaryOutQty = payload.outputs[0].quantity;
+    const summary = computeBomSummary(payload);
 
     db.prepare(
-      `INSERT INTO bom (id, bom_code, bom_type, bom_name, finished_item_id, output_quantity, total_input_cost, total_output_value, notes, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO bom (id, bom_code, bom_type, bom_name, finished_item_id, output_quantity, total_input_cost, total_overhead_cost, total_actual_output_qty, total_output_value, notes, created_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
     ).run(
       id,
       bomCode,
       bomType,
       payload.bomName,
       payload.finishedItemId,
-      primaryOutQty,
-      totalInputCost,
-      totalOutputValue,
+      summary.primaryOutQty,
+      summary.totalInputCost,
+      summary.totalOverheadCost,
+      summary.totalActualOutputQty,
+      summary.totalOutputValue,
       payload.notes || null,
       user.id
     );
 
-    const insertItem = db.prepare(
-      'INSERT INTO bom_items (id, bom_id, side, item_id, quantity, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    );
-
-    for (const inp of payload.inputs) {
-      insertItem.run(crypto.randomUUID(), id, 'INPUT', inp.itemId, inp.quantity, inp.rate, Number((inp.quantity * inp.rate).toFixed(4)));
-    }
-    for (const out of payload.outputs) {
-      insertItem.run(crypto.randomUUID(), id, 'OUTPUT', out.itemId, out.quantity, out.rate, Number((out.quantity * out.rate).toFixed(4)));
-    }
+    insertBomLines(db, id, payload);
 
     logAudit(db, user.id, user.username, 'CREATE_BOM', 'PRODUCTION', id, `Created ${bomType} BOM ${bomCode}: ${payload.bomName}`);
-    return { id, bomCode, bomType, totalInputCost, totalOutputValue };
+    return { id, bomCode, bomType, ...summary };
+  });
+}
+
+export function updateBom(bomId: string, payload: BomPayload, user: AuthUser) {
+  return withTransaction((db) => {
+    const existing = db.prepare('SELECT id, bom_code FROM bom WHERE id = ?').get(bomId) as
+      | { id: string; bom_code: string }
+      | undefined;
+    if (!existing) throw new NotFoundError('BOM not found');
+
+    if (payload.inputs.length === 0 || payload.outputs.length === 0) {
+      throw new BadRequestError('BOM must contain at least one input item and one output item');
+    }
+
+    const bomType = payload.bomType === 'WIP' ? 'WIP' : 'FG';
+    const summary = computeBomSummary(payload);
+
+    db.prepare(
+      `UPDATE bom
+       SET bom_type = ?,
+           bom_name = ?,
+           finished_item_id = ?,
+           output_quantity = ?,
+           total_input_cost = ?,
+           total_overhead_cost = ?,
+           total_actual_output_qty = ?,
+           total_output_value = ?,
+           notes = ?,
+           updated_at = datetime('now')
+       WHERE id = ?`
+    ).run(
+      bomType,
+      payload.bomName,
+      payload.finishedItemId,
+      summary.primaryOutQty,
+      summary.totalInputCost,
+      summary.totalOverheadCost,
+      summary.totalActualOutputQty,
+      summary.totalOutputValue,
+      payload.notes || null,
+      bomId
+    );
+
+    db.prepare('DELETE FROM bom_items WHERE bom_id = ?').run(bomId);
+    insertBomLines(db, bomId, payload);
+
+    logAudit(db, user.id, user.username, 'UPDATE_BOM', 'PRODUCTION', bomId, `Updated ${bomType} BOM ${existing.bom_code}: ${payload.bomName}`);
+    return { id: bomId, bomCode: existing.bom_code, bomType, ...summary };
   });
 }
 
@@ -134,14 +266,23 @@ export function listProductionOrders() {
      WHERE pr.production_order_id = ?`
   );
 
+  const outOverheadStmt = db.prepare(
+    `SELECT COALESCE(overhead_per_unit, 0) AS overhead_per_unit
+     FROM bom_items
+     WHERE bom_id = ? AND side = 'OUTPUT'
+     ORDER BY rowid ASC LIMIT 1`
+  );
+
   return orders.map((o) => {
     const scale = Number(o.planned_qty) / Math.max(1, Number(o.bom_output_qty));
     const bomInputs = (reqStmt.all(o.bom_id) as Array<Record<string, unknown>>).map((inp) => ({
       ...inp,
       required_qty: Number((Number(inp.bom_qty) * scale).toFixed(4)),
     }));
+    const outOh = outOverheadStmt.get(o.bom_id) as { overhead_per_unit?: number } | undefined;
     return {
       ...o,
+      bom_overhead_per_unit: Number(outOh?.overhead_per_unit || 0),
       material_requirements: bomInputs,
       issues: issueStmt.all(o.id),
       receipts: receiptStmt.all(o.id),
@@ -196,7 +337,14 @@ export function issueProductionMaterials(
   payload: {
     issueDate: string;
     sourceWarehouseId: string;
-    items: Array<{ itemId: string; quantity: number; wastageQty?: number; batchNumber?: string }>;
+    items: Array<{
+      itemId: string;
+      quantity: number;
+      wastageQty?: number;
+      batchNumber?: string;
+      unitRate?: number;
+      rateSource?: 'FIFO' | 'MANUAL';
+    }>;
   },
   user: AuthUser
 ) {
@@ -215,8 +363,9 @@ export function issueProductionMaterials(
     for (const item of payload.items) {
       const issueNo = nextDocNumber(db, 'production_issues', 'issue_number', 'PIP');
       const issueId = crypto.randomUUID();
+      const isManualRate = item.rateSource === 'MANUAL' && item.unitRate !== undefined && item.unitRate >= 0;
 
-      // Deduct consumed raw/packing material stock atomically using FIFO from OPENING + GRN_RECEIPT
+      // Deduct consumed raw/packing material stock atomically; honor manual rate override when specified
       const mov = postInventoryMovement(db, {
         txnDate: payload.issueDate,
         txnType: 'PROD_ISSUE',
@@ -227,7 +376,8 @@ export function issueProductionMaterials(
         referenceNumber: order.prod_order_number,
         batchNumber: item.batchNumber || null,
         outQty: item.quantity,
-        costBasis: 'FIFO',
+        unitRate: isManualRate ? Number(item.unitRate) : undefined,
+        costBasis: isManualRate ? 'MANUAL' : 'FIFO',
         remarks: `Material issued for ${order.prod_order_number}`,
         userId: user.id,
       });

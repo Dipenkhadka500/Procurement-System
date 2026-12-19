@@ -70,6 +70,15 @@ function runMigrations(db: Database.Database): void {
   ensureColumn(db, 'production_receipts', 'transport_cost_per_unit', 'REAL NOT NULL DEFAULT 0');
   ensureColumn(db, 'production_receipts', 'overhead_cost_per_unit', 'REAL NOT NULL DEFAULT 0');
   ensureColumn(db, 'bom', 'bom_type', "TEXT NOT NULL DEFAULT 'FG'");
+  ensureColumn(db, 'bom', 'total_overhead_cost', 'REAL NOT NULL DEFAULT 0');
+  ensureColumn(db, 'bom', 'total_actual_output_qty', 'REAL');
+  ensureColumn(db, 'bom', 'updated_at', 'TEXT');
+  ensureColumn(db, 'bom_items', 'spec_width', 'TEXT');
+  ensureColumn(db, 'bom_items', 'spec_length', 'TEXT');
+  ensureColumn(db, 'bom_items', 'spec_gsm', 'TEXT');
+  ensureColumn(db, 'bom_items', 'rate_source', "TEXT DEFAULT 'FIFO'");
+  ensureColumn(db, 'bom_items', 'overhead_per_unit', 'REAL NOT NULL DEFAULT 0');
+  ensureColumn(db, 'bom_items', 'actual_qty', 'REAL');
   ensureColumn(db, 'shipments', 'freight_quotation_id', 'TEXT');
 
   // Freight Forwarder Quotations (after LC/TT Payment, before Import Shipments)

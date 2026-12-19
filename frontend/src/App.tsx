@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { NotificationProvider } from './contexts/NotificationContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { AppErrorBoundary, ProtectedRoute } from './routes/ProtectedRoute';
 import { ErpLayout } from './layouts/ErpLayout';
 import { LoginPage } from './modules/auth/LoginPage';
@@ -55,8 +56,9 @@ const DefaultPermittedRedirect: React.FC = () => {
 
 export default function App() {
   return (
-    <AppErrorBoundary>
-      <NotificationProvider>
+    <ThemeProvider>
+      <AppErrorBoundary>
+        <NotificationProvider>
         <AuthProvider>
           <BrowserRouter>
             <Routes>
@@ -237,7 +239,8 @@ export default function App() {
             </Routes>
           </BrowserRouter>
         </AuthProvider>
-      </NotificationProvider>
-    </AppErrorBoundary>
+        </NotificationProvider>
+      </AppErrorBoundary>
+    </ThemeProvider>
   );
 }

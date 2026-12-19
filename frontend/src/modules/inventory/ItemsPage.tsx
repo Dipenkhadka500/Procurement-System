@@ -398,14 +398,14 @@ export const ItemsPage: React.FC = () => {
       header: 'Item Code',
       sortable: true,
       sortValue: (i) => i.item_code,
-      render: (i) => <span className="font-mono text-xs font-semibold text-slate-900">{i.item_code}</span>,
+      render: (i) => <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{i.item_code}</span>,
     },
     {
       key: 'hsn',
       header: 'HSN Code',
       sortable: true,
       sortValue: (i) => i.hsn_code || '',
-      render: (i) => <span className="font-mono text-xs text-slate-600">{i.hsn_code || '—'}</span>,
+      render: (i) => <span className="font-mono text-xs text-slate-600 dark:text-[#e2ebe6]">{i.hsn_code || '—'}</span>,
     },
     {
       key: 'name',
@@ -414,8 +414,8 @@ export const ItemsPage: React.FC = () => {
       sortValue: (i) => i.item_name,
       render: (i) => (
         <div>
-          <span className="block font-medium text-slate-900">{i.item_name}</span>
-          <span className="block text-xs text-slate-500">
+          <span className="block font-medium text-slate-900 dark:text-white">{i.item_name}</span>
+          <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">
             Base UOM: {i.unit_symbol}
             {i.conversions && i.conversions.length > 0 && ` · ${i.conversions[0].description}`}
           </span>
@@ -427,7 +427,7 @@ export const ItemsPage: React.FC = () => {
       header: 'Category',
       sortable: true,
       sortValue: (i) => i.category_type,
-      render: (i) => <span className="text-xs font-medium text-slate-700">{i.category_type}</span>,
+      render: (i) => <span className="text-xs font-medium text-slate-700 dark:text-[#f1f5f3]">{i.category_type}</span>,
     },
     {
       key: 'stock',
@@ -440,10 +440,10 @@ export const ItemsPage: React.FC = () => {
         const low = i.reorder_level > 0 && cur <= i.reorder_level;
         return (
           <div className="text-right text-xs">
-            <span className={`block font-mono font-semibold ${low ? 'text-red-700' : 'text-slate-900'}`}>
+            <span className={`block font-mono font-semibold ${low ? 'text-red-700 dark:text-red-300' : 'text-slate-900 dark:text-white'}`}>
               {formatNumber(cur)} {i.unit_symbol}
             </span>
-            <span className="block text-slate-500">Reorder: {formatNumber(i.reorder_level)}</span>
+            <span className="block text-slate-500 dark:text-[#e2ebe6]">Reorder: {formatNumber(i.reorder_level)}</span>
           </div>
         );
       },
@@ -467,7 +467,7 @@ export const ItemsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => openEditItem(i)}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
           >
             <Pencil className="h-3.5 w-3.5" /> Edit
           </button>
@@ -481,26 +481,26 @@ export const ItemsPage: React.FC = () => {
       header: 'Warehouse Code',
       sortable: true,
       sortValue: (w) => w.code,
-      render: (w) => <span className="font-mono text-xs font-semibold text-slate-900">{w.code}</span>,
+      render: (w) => <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{w.code}</span>,
     },
     {
       key: 'name',
       header: 'Warehouse Name',
       sortable: true,
       sortValue: (w) => w.name,
-      render: (w) => <span className="font-medium text-slate-900">{w.name}</span>,
+      render: (w) => <span className="font-medium text-slate-900 dark:text-white">{w.name}</span>,
     },
     {
       key: 'location',
       header: 'Location',
       sortable: true,
       sortValue: (w) => w.location,
-      render: (w) => <span className="text-xs text-slate-700">{w.location}</span>,
+      render: (w) => <span className="text-xs text-slate-700 dark:text-[#f1f5f3]">{w.location}</span>,
     },
     {
       key: 'manager',
       header: 'Store Manager',
-      render: (w) => <span className="text-xs text-slate-600">{w.manager_name || '—'}</span>,
+      render: (w) => <span className="text-xs text-slate-600 dark:text-[#e2ebe6]">{w.manager_name || '—'}</span>,
     },
     {
       key: 'items',
@@ -508,7 +508,7 @@ export const ItemsPage: React.FC = () => {
       align: 'right',
       sortable: true,
       sortValue: (w) => w.item_count || 0,
-      render: (w) => <span className="font-mono text-xs font-medium text-slate-900">{formatNumber(w.item_count || 0, 0)}</span>,
+      render: (w) => <span className="font-mono text-xs font-medium text-slate-900 dark:text-white">{formatNumber(w.item_count || 0, 0)}</span>,
     },
     {
       key: 'units',
@@ -516,7 +516,7 @@ export const ItemsPage: React.FC = () => {
       align: 'right',
       sortable: true,
       sortValue: (w) => w.total_units || 0,
-      render: (w) => <span className="font-mono text-xs text-slate-700">{formatNumber(w.total_units || 0)}</span>,
+      render: (w) => <span className="font-mono text-xs text-slate-700 dark:text-[#f1f5f3]">{formatNumber(w.total_units || 0)}</span>,
     },
     {
       key: 'val',
@@ -524,7 +524,7 @@ export const ItemsPage: React.FC = () => {
       align: 'right',
       sortable: true,
       sortValue: (w) => w.total_value_npr || 0,
-      render: (w) => <span className="font-mono text-xs font-semibold text-slate-900">{formatCurrency(w.total_value_npr || 0)}</span>,
+      render: (w) => <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{formatCurrency(w.total_value_npr || 0)}</span>,
     },
     {
       key: 'actions',
@@ -535,7 +535,7 @@ export const ItemsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => openEditWarehouse(w)}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
           >
             <Pencil className="h-3.5 w-3.5" /> Edit
           </button>
@@ -558,9 +558,9 @@ export const ItemsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleDownloadTemplate}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:bg-[#0f221b] dark:text-[#f1f5f3] dark:hover:bg-[#19382d]"
                 >
-                  <Download className="h-3.5 w-3.5 text-slate-600" />
+                  <Download className="h-3.5 w-3.5 text-slate-600 dark:text-[#e2ebe6]" />
                   Template
                 </button>
                 <button
@@ -571,7 +571,7 @@ export const ItemsPage: React.FC = () => {
                     setImportFileName('');
                     setImportModal(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-800 hover:bg-cyan-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Import Excel
@@ -579,7 +579,7 @@ export const ItemsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={openNewItem}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                 >
                   <Plus className="h-4 w-4" />
                   Add Item
@@ -591,7 +591,7 @@ export const ItemsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openNewWarehouse}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-700"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
               >
                 <Plus className="h-4 w-4" />
                 Add Warehouse
@@ -602,19 +602,19 @@ export const ItemsPage: React.FC = () => {
       />
 
       {/* Two-section switcher */}
-      <div className="mb-5 inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+      <div className="mb-5 inline-flex items-center gap-1 rounded-xl border border-[#d8e2dc] bg-slate-100 p-1 dark:border-[#1f4236] dark:bg-[#19382d]">
         <button
           type="button"
           onClick={() => setSection('items')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
             section === 'items'
-              ? 'bg-white text-slate-900 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-slate-900 shadow-sm dark:bg-[#0f221b] dark:text-white'
+              : 'text-slate-600 hover:text-slate-900 dark:text-[#e2ebe6] dark:hover:text-[#ebf5f0]'
           }`}
         >
           <Package className="h-3.5 w-3.5" />
           Item Setup List
-          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-[#19382d] dark:text-[#e2ebe6]">
             {rows.length}
           </span>
         </button>
@@ -623,13 +623,13 @@ export const ItemsPage: React.FC = () => {
           onClick={() => setSection('warehouses')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
             section === 'warehouses'
-              ? 'bg-white text-slate-900 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-slate-900 shadow-sm dark:bg-[#0f221b] dark:text-white'
+              : 'text-slate-600 hover:text-slate-900 dark:text-[#e2ebe6] dark:hover:text-[#ebf5f0]'
           }`}
         >
           <WarehouseIcon className="h-3.5 w-3.5" />
           Warehouse Setup List
-          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-[#19382d] dark:text-[#e2ebe6]">
             {warehouses.length}
           </span>
         </button>
@@ -694,32 +694,32 @@ export const ItemsPage: React.FC = () => {
       >
         <form onSubmit={handleSaveItem} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Item Code (Auto)</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Item Code (Auto)</label>
             <input
               type="text"
               value={form.itemCode}
               onChange={(e) => setForm({ ...form, itemCode: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold"
+              className="w-full rounded-lg border border-[#d8e2dc] bg-slate-50 px-3 py-2 font-mono text-sm font-semibold dark:border-[#1f4236] dark:bg-[#142d24]"
               placeholder="ITM-0001"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Item Name</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Item Name</label>
             <input
               type="text"
               required
               value={form.itemName}
               onChange={(e) => setForm({ ...form, itemName: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Category</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Category</label>
             <select
               required
               value={form.categoryId}
               onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
             >
               {master?.categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -729,12 +729,12 @@ export const ItemsPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Base Unit</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Base Unit</label>
             <select
               required
               value={form.unitId}
               onChange={(e) => setForm({ ...form, unitId: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
             >
               {master?.units.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -744,16 +744,16 @@ export const ItemsPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">HSN Code</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">HSN Code</label>
             <input
               type="text"
               value={form.hsnCode}
               onChange={(e) => setForm({ ...form, hsnCode: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Stock / Reorder Level</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Stock / Reorder Level</label>
             <input
               type="number"
               min="0"
@@ -761,12 +761,12 @@ export const ItemsPage: React.FC = () => {
               required
               value={form.reorderLevel}
               onChange={(e) => setForm({ ...form, reorderLevel: Number(e.target.value) })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm tabular-nums dark:border-[#1f4236]"
             />
           </div>
 
-          <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+          <div className="sm:col-span-2 rounded-lg border border-[#d8e2dc] bg-slate-50/70 p-3 dark:border-[#1f4236]">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
               <input
                 type="checkbox"
                 checked={form.enableConversion}
@@ -779,7 +779,7 @@ export const ItemsPage: React.FC = () => {
                 <select
                   value={form.fromUnitId}
                   onChange={(e) => setForm({ ...form, fromUnitId: e.target.value })}
-                  className="rounded border border-slate-200 bg-white px-2 py-1.5"
+                  className="rounded border border-[#d8e2dc] bg-white px-2 py-1.5 dark:border-[#1f4236] dark:bg-[#0f221b]"
                 >
                   {master?.units.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -790,7 +790,7 @@ export const ItemsPage: React.FC = () => {
                 <select
                   value={form.toUnitId}
                   onChange={(e) => setForm({ ...form, toUnitId: e.target.value })}
-                  className="rounded border border-slate-200 bg-white px-2 py-1.5"
+                  className="rounded border border-[#d8e2dc] bg-white px-2 py-1.5 dark:border-[#1f4236] dark:bg-[#0f221b]"
                 >
                   {master?.units.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -805,13 +805,13 @@ export const ItemsPage: React.FC = () => {
                   value={form.factor}
                   onChange={(e) => setForm({ ...form, factor: Number(e.target.value) })}
                   placeholder="Qty (e.g. 48)"
-                  className="rounded border border-slate-200 bg-white px-2 py-1.5 tabular-nums"
+                  className="rounded border border-[#d8e2dc] bg-white px-2 py-1.5 tabular-nums dark:border-[#1f4236] dark:bg-[#0f221b]"
                 />
               </div>
             )}
           </div>
 
-          <div className="sm:col-span-2 text-xs text-slate-500">
+          <div className="sm:col-span-2 text-xs text-slate-500 dark:text-[#e2ebe6]">
             Note: Item cost/rate is calculated dynamically inside the Inventory Ledger (Opening rate, GRN landed cost, FIFO issue, Production overhead receipt, Dispatch billing rate, and Adjustment rate).
           </div>
 
@@ -819,13 +819,13 @@ export const ItemsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setItemModal(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+              className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
               Save Item
             </button>
@@ -841,20 +841,20 @@ export const ItemsPage: React.FC = () => {
         maxWidthClass="max-w-4xl"
       >
         <div className="space-y-4">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-            <p className="font-semibold text-slate-900">Required column sequence (Row 1 headers):</p>
-            <p className="mt-1 font-mono text-[11px] text-slate-600">
+          <div className="rounded-lg border border-[#d8e2dc] bg-slate-50 p-3 text-xs text-slate-700 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-[#f1f5f3]">
+            <p className="font-semibold text-slate-900 dark:text-white">Required column sequence (Row 1 headers):</p>
+            <p className="mt-1 font-mono text-[11px] text-slate-600 dark:text-[#e2ebe6]">
               {REQUIRED_HEADERS.join('  |  ')}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleDownloadTemplate}
-                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#2b5747] dark:bg-[#0f221b] dark:text-[#f1f5f3] dark:hover:bg-[#1f4437]"
               >
                 <Download className="h-3.5 w-3.5" /> Download Sample Excel
               </button>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-slate-500 dark:text-[#e2ebe6]">
                 Categories: Raw Materials, Packing Materials, Semi-finished Goods, Finished Goods, Store and Spares, Wastage
               </span>
             </div>
@@ -866,16 +866,16 @@ export const ItemsPage: React.FC = () => {
               type="file"
               accept=".xlsx,.xls,.csv"
               onChange={handleFileChange}
-              className="block w-full rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600 file:mr-4 file:rounded-md file:border-0 file:bg-[#0B192C] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-800"
+              className="block w-full rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600 file:mr-4 file:rounded-md file:border-0 file:bg-[#0d2b22] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-[#143c30] dark:border-[#2b5747] dark:bg-[#0f221b] dark:text-[#e2ebe6] dark:file:bg-emerald-700 dark:hover:file:bg-emerald-600"
             />
             {importFileName && (
-              <p className="mt-1 text-xs text-slate-500">Selected file: {importFileName}</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-[#e2ebe6]">Selected file: {importFileName}</p>
             )}
           </div>
 
           {headerError && (
-            <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
               <span>{headerError}</span>
             </div>
           )}
@@ -884,21 +884,21 @@ export const ItemsPage: React.FC = () => {
             <>
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-4">
-                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-green-300">
                     <CheckCircle2 className="h-3.5 w-3.5" /> {validImportCount} Valid
                   </span>
                   {invalidImportCount > 0 && (
-                    <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                    <span className="inline-flex items-center gap-1 font-semibold text-red-700 dark:text-red-300">
                       <AlertCircle className="h-3.5 w-3.5" /> {invalidImportCount} Invalid (will skip)
                     </span>
                   )}
                 </div>
-                <span className="text-slate-500">Existing Item Codes will be updated cleanly</span>
+                <span className="text-slate-500 dark:text-[#e2ebe6]">Existing Item Codes will be updated cleanly</span>
               </div>
 
-              <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
+              <div className="max-h-72 overflow-auto rounded-lg border border-[#d8e2dc] dark:border-[#1f4236]">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 bg-slate-100 text-[11px] font-semibold text-slate-600">
+                  <thead className="sticky top-0 bg-slate-100 text-[11px] font-semibold text-slate-600 dark:bg-[#19382d] dark:text-[#e2ebe6]">
                     <tr>
                       <th className="px-2.5 py-2">Row</th>
                       <th className="px-2.5 py-2">Item Code</th>
@@ -912,23 +912,23 @@ export const ItemsPage: React.FC = () => {
                       <th className="px-2.5 py-2">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#eef3f0] dark:divide-[#1a382d]">
                     {importRows.map((r) => (
                       <tr key={r.rowNum} className={r.valid ? '' : 'bg-red-50/70'}>
-                        <td className="px-2.5 py-1.5 font-mono text-slate-500">{r.rowNum}</td>
-                        <td className="px-2.5 py-1.5 font-mono font-semibold text-slate-900">{r.itemCode}</td>
-                        <td className="px-2.5 py-1.5 font-mono text-slate-600">{r.hsnCode || '—'}</td>
-                        <td className="px-2.5 py-1.5 text-slate-900">{r.itemName}</td>
-                        <td className="px-2.5 py-1.5 text-slate-700">{r.category}</td>
+                        <td className="px-2.5 py-1.5 font-mono text-slate-500 dark:text-[#e2ebe6]">{r.rowNum}</td>
+                        <td className="px-2.5 py-1.5 font-mono font-semibold text-slate-900 dark:text-white">{r.itemCode}</td>
+                        <td className="px-2.5 py-1.5 font-mono text-slate-600 dark:text-[#e2ebe6]">{r.hsnCode || '—'}</td>
+                        <td className="px-2.5 py-1.5 text-slate-900 dark:text-white">{r.itemName}</td>
+                        <td className="px-2.5 py-1.5 text-slate-700 dark:text-[#f1f5f3]">{r.category}</td>
                         <td className="px-2.5 py-1.5 font-mono">{r.baseUnit}</td>
                         <td className="px-2.5 py-1.5 font-mono">{r.conversionUnit || '—'}</td>
                         <td className="px-2.5 py-1.5 text-right font-mono">{r.conversionQty || '—'}</td>
                         <td className="px-2.5 py-1.5 text-right font-mono">{r.reorderLevel}</td>
                         <td className="px-2.5 py-1.5">
                           {r.valid ? (
-                            <span className="font-medium text-emerald-700">Valid</span>
+                            <span className="font-medium text-emerald-700 dark:text-green-300">Valid</span>
                           ) : (
-                            <span className="font-medium text-red-700">{r.error}</span>
+                            <span className="font-medium text-red-700 dark:text-red-300">{r.error}</span>
                           )}
                         </td>
                       </tr>
@@ -943,7 +943,7 @@ export const ItemsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setImportModal(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+              className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]"
             >
               Cancel
             </button>
@@ -951,7 +951,7 @@ export const ItemsPage: React.FC = () => {
               type="button"
               disabled={validImportCount === 0 || importing}
               onClick={handleConfirmImport}
-              className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700 disabled:opacity-50"
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
             >
               {importing ? 'Importing...' : `Import ${validImportCount} Valid Item(s)`}
             </button>
@@ -968,42 +968,42 @@ export const ItemsPage: React.FC = () => {
         <form onSubmit={handleSaveWarehouse} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Warehouse Code (Auto)</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Warehouse Code (Auto)</label>
               <input
                 type="text"
                 value={whForm.code}
                 onChange={(e) => setWhForm({ ...whForm, code: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold"
+                className="w-full rounded-lg border border-[#d8e2dc] bg-slate-50 px-3 py-2 font-mono text-sm font-semibold dark:border-[#1f4236] dark:bg-[#142d24]"
                 placeholder="WH-0001"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Warehouse Name</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Warehouse Name</label>
               <input
                 type="text"
                 required
                 value={whForm.name}
                 onChange={(e) => setWhForm({ ...whForm, name: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Location</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Location</label>
               <input
                 type="text"
                 required
                 value={whForm.location}
                 onChange={(e) => setWhForm({ ...whForm, location: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Store Manager</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">Store Manager</label>
               <input
                 type="text"
                 value={whForm.managerName}
                 onChange={(e) => setWhForm({ ...whForm, managerName: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm dark:border-[#1f4236]"
               />
             </div>
           </div>
@@ -1011,13 +1011,13 @@ export const ItemsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setWhModal(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+              className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 dark:border-[#1f4236] dark:text-[#f1f5f3]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#0B192C] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
               {whForm.id ? 'Update Warehouse' : 'Create Warehouse'}
             </button>

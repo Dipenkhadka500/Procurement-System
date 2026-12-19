@@ -10,9 +10,15 @@ export const ProtectedRoute: React.FC<{
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm font-medium text-slate-700 shadow-sm">
-          Restoring DIPEN SYSTEM session...
+      <div className="flex min-h-screen items-center justify-center bg-[#f4f7f5] dark:bg-[#081410]">
+        <div className="flex items-center gap-3 rounded-xl border border-[#d8e2dc] bg-white px-6 py-4 text-sm font-medium text-[#1b3a30] shadow-sm dark:border-[#1f4236] dark:bg-[#0f221b] dark:text-white">
+          <img
+            src="/assets/aistudio/image_d251e63e.png"
+            alt="Yantra logo"
+            referrerPolicy="no-referrer"
+            className="h-8 w-8 rounded-lg bg-white p-0.5 object-contain"
+          />
+          <span>Restoring <strong className="font-brand">Yantra</strong> session...</span>
         </div>
       </div>
     );
@@ -24,9 +30,9 @@ export const ProtectedRoute: React.FC<{
 
   if (perms && perms.length > 0 && !hasPermission(...perms)) {
     return (
-      <div className="rounded-xl border border-red-200 bg-white p-8 text-center">
-        <h2 className="text-lg font-semibold text-slate-900">Access Restricted</h2>
-        <p className="mt-1 text-sm text-slate-500">
+      <div className="rounded-xl border border-red-200 bg-white p-8 text-center dark:border-red-900/60 dark:bg-[#0f221b]">
+        <h2 className="text-lg font-semibold text-[#0f241d] dark:text-white">Access Restricted</h2>
+        <p className="mt-1 text-sm text-[#5e7368] dark:text-[#e2ebe6]">
           Your active role ({user.roleNames.join(', ')}) does not have permission to view this module.
         </p>
       </div>
@@ -52,14 +58,14 @@ export class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-          <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
-            <h2 className="text-base font-semibold text-slate-900">Unexpected Interface Error</h2>
-            <p className="mt-1 text-xs text-slate-600">{this.state.message}</p>
+        <div className="flex min-h-screen items-center justify-center bg-[#f4f7f5] p-6 dark:bg-[#081410]">
+          <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm dark:border-red-900/60 dark:bg-[#0f221b]">
+            <h2 className="text-base font-semibold text-[#0f241d] dark:text-white">Unexpected Interface Error</h2>
+            <p className="mt-1 text-xs text-[#3c5649] dark:text-[#e2ebe6]">{this.state.message}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-4 rounded-lg bg-[#0B192C] px-4 py-2 text-xs font-semibold text-white"
+              className="mt-4 rounded-lg bg-[#0d2b22] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
               Reload Application
             </button>

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, dialog, shell, Menu, ipcMain, nativeTheme } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
@@ -51,7 +51,24 @@ function startEmbeddedServer() {
   const userDataDir = app.getPath('userData');
   fs.mkdirSync(userDataDir, { recursive: true });
 
+  // Automatically reuse existing DIPEN SYSTEM database if upgrading to Yantra on the same PC
+  const legacyDir = path.join(app.getPath('appData'), 'DIPEN SYSTEM');
   const dbPath = path.join(userDataDir, 'dipen_erp.db');
+  const legacyDb = path.join(legacyDir, 'dipen_erp.db');
+  if (!fs.existsSync(dbPath) && fs.existsSync(legacyDb)) {
+    fs.copyFileSync(legacyDb, dbPath);
+    const legacyKey = path.join(legacyDir, 'jwt_secret.key');
+    const newKey = path.join(userDataDir, 'jwt_secret.key');
+    if (fs.existsSync(legacyKey) && !fs.existsSync(newKey)) {
+      fs.copyFileSync(legacyKey, newKey);
+    }
+    const legacyUploads = path.join(legacyDir, 'uploads');
+    const newUploads = path.join(userDataDir, 'uploads');
+    if (fs.existsSync(legacyUploads) && !fs.existsSync(newUploads)) {
+      fs.cpSync(legacyUploads, newUploads, { recursive: true });
+    }
+  }
+
   const uploadDir = path.join(userDataDir, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -105,8 +122,8 @@ function createMainWindow(startUrl) {
     height: 860,
     minWidth: 1024,
     minHeight: 680,
-    title: 'DIPEN SYSTEM — Enterprise Manufacturing ERP',
-    backgroundColor: '#0B192C',
+    title: 'Yantra — Enterprise Manufacturing ERP',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#081410' : '#0D2B22',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
     webPreferences: {
@@ -145,6 +162,14 @@ if (!gotSingleLock) {
     }
   });
 
+  ipcMain.on('yantra:set-theme', (_event, mode) => {
+    const isDark = mode === 'dark';
+    nativeTheme.themeSource = isDark ? 'dark' : 'light';
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setBackgroundColor(isDark ? '#081410' : '#f4f7f5');
+    }
+  });
+
   app.whenReady().then(async () => {
     try {
       const started = await startEmbeddedServer();
@@ -152,7 +177,7 @@ if (!gotSingleLock) {
       createMainWindow(started.url);
     } catch (err) {
       dialog.showErrorBox(
-        'DIPEN SYSTEM Startup Error',
+        'Yantra Startup Error',
         `Could not start the local ERP engine.\n\n${err && err.message ? err.message : String(err)}`
       );
       app.quit();
