@@ -19,7 +19,7 @@ jobs:
           node-version: 22
 
       - name: Install root dependencies
-        run: npm ci || npm install
+        run: npm ci 
 
       - name: Build frontend (dist)
         run: npm run build
