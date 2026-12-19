@@ -7,10 +7,9 @@
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
-    "postinstall": "electron-builder install-app-deps",
     "bundle:server": "node build-server.mjs",
     "start": "electron .",
-    "build:win": "node build-server.mjs && electron-builder --win nsis --config electron-builder.yml"
+    "build:win": "node build-server.mjs && electron-builder --win nsis --x64 --config electron-builder.yml --publish never"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0"
@@ -19,4 +18,5 @@
     "electron": "^35.2.0",
     "electron-builder": "^26.0.12"
   }
+  
 }

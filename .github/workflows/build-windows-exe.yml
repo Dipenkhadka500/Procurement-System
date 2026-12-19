@@ -9,17 +9,19 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - nname: Setup Node.js
+      - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
-        node-version: '24'
+          node-version: 22
 
       - name: Install root dependencies
-        run: npm ci 
+        run: npm install --no-audit --no-fund
 
       - name: Build frontend (dist)
         run: npm run build
@@ -27,13 +29,13 @@ jobs:
       - name: Bundle embedded backend for Electron
         run: node desktop/build-server.mjs
 
-      - name: Install desktop dependencies & rebuild SQLite for Electron
+      - name: Install desktop dependencies
         working-directory: desktop
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Build Windows NSIS installer (.exe)
         working-directory: desktop
-        run: npx electron-builder --win nsis --config electron-builder.yml --publish never
+        run: npx electron-builder --win nsis --x64 --config electron-builder.yml --publish never
 
       - name: Upload DIPEN SYSTEM Windows Installer (.exe)
         uses: actions/upload-artifact@v4

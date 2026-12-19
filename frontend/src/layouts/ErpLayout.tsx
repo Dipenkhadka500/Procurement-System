@@ -26,7 +26,7 @@ import {
   Scale,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { OfflineStatusBanner, PWAInstallButton } from '../components/ui/DesktopPwaControls';
+import { OfflineStatusBanner } from '../components/ui/DesktopPwaControls';
 
 interface NavItem {
   to: string;
@@ -219,11 +219,8 @@ export const ErpLayout: React.FC = () => {
             </div>
           </div>
 
-          {/* Live Date/Time & Desktop App Install Action */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="hidden sm:block">
-              <PWAInstallButton variant="light" />
-            </div>
+          {/* Live Date and Time on Top-Right of Every Page */}
+          <div className="flex items-center gap-4 shrink-0">
             <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
               <Clock className="h-3.5 w-3.5 text-cyan-600" />
               <span className="font-mono tabular-nums whitespace-nowrap">{formattedDateTime}</span>

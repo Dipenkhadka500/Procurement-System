@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Lock, User, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
-import { OfflineStatusBanner, PWAInstallButton } from '../../components/ui/DesktopPwaControls';
+import { OfflineStatusBanner } from '../../components/ui/DesktopPwaControls';
 
 const ROLE_QUICK_ACCOUNTS = [
   { role: 'Super Admin (MD)', username: 'admin', desc: 'Full system access & MD approvals' },
@@ -67,17 +67,14 @@ export const LoginPage: React.FC = () => {
     <div className="flex min-h-screen bg-[#0B192C]">
       {/* Left Enterprise Brand Panel */}
       <div className="hidden w-1/2 flex-col justify-between p-12 text-white lg:flex">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-500 text-base font-bold text-slate-950">
-              DS
-            </div>
-            <div>
-              <span className="block text-lg font-bold tracking-tight">DIPEN SYSTEM</span>
-              <span className="block text-xs text-cyan-400">Enterprise Manufacturing ERP</span>
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-500 text-base font-bold text-slate-950">
+            DS
           </div>
-          <PWAInstallButton variant="dark" />
+          <div>
+            <span className="block text-lg font-bold tracking-tight">DIPEN SYSTEM</span>
+            <span className="block text-xs text-cyan-400">Enterprise Manufacturing ERP</span>
+          </div>
         </div>
 
         <div className="max-w-lg">
