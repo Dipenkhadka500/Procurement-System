@@ -1,6 +1,9 @@
 appId: com.dipensystem.erp
 productName: Yantra
 copyright: Copyright © 2026 Birat Healthcare Industries Pvt. Ltd
+compression: maximum
+electronLanguages:
+  - en-US
 directories:
   output: release
 npmRebuild: false
@@ -10,10 +13,22 @@ files:
   - icon.ico
   - dist-server/**/*
   - node_modules/better-sqlite3/**/*
+  - "!node_modules/better-sqlite3/deps/**"
+  - "!node_modules/better-sqlite3/src/**"
+  - "!node_modules/better-sqlite3/build/Release/obj/**"
+  - "!node_modules/better-sqlite3/**/*.pdb"
+  - "!node_modules/better-sqlite3/**/*.map"
+  - "!node_modules/better-sqlite3/**/*.md"
   - node_modules/node-addon-api/**/*
+  - "!node_modules/node-addon-api/**/*.md"
+  - "!node_modules/node-addon-api/**/*.d.ts"
 extraResources:
   - from: ../dist
     to: dist
+    filter:
+      - "**/*"
+      - "!assets/aistudio/**"
+      - "!**/*.map"
   - from: ../database/migrations
     to: database/migrations
 asarUnpack:

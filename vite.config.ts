@@ -148,6 +148,13 @@ export default defineConfig(() => {
         '@frontend': path.resolve(__dirname, 'frontend/src'),
       },
     },
+    build: {
+      minify: 'esbuild' as const,
+      cssMinify: true,
+      sourcemap: false,
+      target: 'es2022',
+      chunkSizeWarningLimit: 1200,
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

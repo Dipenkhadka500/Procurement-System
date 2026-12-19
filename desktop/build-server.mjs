@@ -18,13 +18,17 @@ if (!fs.existsSync(path.join(webDist, 'index.html'))) {
 await build({
   entryPoints: [path.join(__dirname, 'backend-entry.ts')],
   bundle: true,
+  minify: true,
+  treeShaking: true,
+  sourcemap: false,
+  legalComments: 'none',
   platform: 'node',
   target: 'node20',
   format: 'cjs',
   outfile: outFile,
   external: ['better-sqlite3'],
   banner: {
-    js: '// Bundled DIPEN SYSTEM backend for Windows Electron Desktop\nconst __dipenImportMetaUrl = require("url").pathToFileURL(__filename).href;\n',
+    js: 'const __dipenImportMetaUrl=require("url").pathToFileURL(__filename).href;',
   },
   define: {
     'import.meta.url': '__dipenImportMetaUrl',

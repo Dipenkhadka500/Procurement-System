@@ -154,7 +154,7 @@ export const ErpLayout: React.FC = () => {
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 shadow-sm">
             <img
-              src="/assets/aistudio/image_d251e63e.png"
+              src="/yantra-logo.png"
               alt="Yantra logo"
               referrerPolicy="no-referrer"
               className="h-full w-full rounded-[10px] object-contain"
@@ -195,7 +195,7 @@ export const ErpLayout: React.FC = () => {
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 shadow-sm">
                   <img
-                    src="/assets/aistudio/image_d251e63e.png"
+                    src="/yantra-logo.png"
                     alt="Yantra logo"
                     referrerPolicy="no-referrer"
                     className="h-full w-full rounded-[9px] object-contain"

@@ -13,7 +13,7 @@ export const ProtectedRoute: React.FC<{
       <div className="flex min-h-screen items-center justify-center bg-[#f4f7f5] dark:bg-[#081410]">
         <div className="flex items-center gap-3 rounded-xl border border-[#d8e2dc] bg-white px-6 py-4 text-sm font-medium text-[#1b3a30] shadow-sm dark:border-[#1f4236] dark:bg-[#0f221b] dark:text-white">
           <img
-            src="/assets/aistudio/image_d251e63e.png"
+            src="/yantra-logo.png"
             alt="Yantra logo"
             referrerPolicy="no-referrer"
             className="h-8 w-8 rounded-lg bg-white p-0.5 object-contain"

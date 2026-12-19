@@ -71,7 +71,7 @@ export const LoginPage: React.FC = () => {
         <div className="flex items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white p-1 shadow-lg">
             <img
-              src="/assets/aistudio/image_d251e63e.png"
+              src="/yantra-logo.png"
               alt="Yantra logo"
               referrerPolicy="no-referrer"
               className="h-full w-full rounded-xl object-contain"
@@ -113,7 +113,7 @@ export const LoginPage: React.FC = () => {
             <div className="mb-4 flex items-center gap-3 lg:hidden">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#d8e2dc] bg-white p-0.5 shadow-sm">
                 <img
-                  src="/assets/aistudio/image_d251e63e.png"
+                  src="/yantra-logo.png"
                   alt="Yantra logo"
                   referrerPolicy="no-referrer"
                   className="h-full w-full rounded-lg object-contain"
