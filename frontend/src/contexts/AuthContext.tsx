@@ -7,6 +7,11 @@ import {
   setStoredToken,
   subscribeUnauthorized,
 } from '../services/api';
+import {
+  clearOfflineCache,
+  loadOfflineSession,
+  saveOfflineSession,
+} from '../services/offlineStore';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -28,6 +33,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshMaster = useCallback(async () => {
     const bundle = await apiGet<MasterBundle>('/master/bundle');
     setMaster(bundle);
+    setUser((curr) => {
+      if (curr) saveOfflineSession(curr, bundle);
+      return curr;
+    });
   }, []);
 
   useEffect(() => {
@@ -41,18 +50,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     async function restoreSession() {
       const token = getStoredToken();
+      const cached = loadOfflineSession<AuthUser, MasterBundle>();
+
       if (!token) {
         setIsLoading(false);
         return;
       }
+
+      // If launching desktop app offline, restore last verified session immediately
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (cached.user) {
+          setUser(cached.user);
+          if (cached.master) setMaster(cached.master);
+        }
+        setIsLoading(false);
+        return;
+      }
+
       try {
         const me = await apiGet<AuthUser>('/auth/me');
         setUser(me);
         const bundle = await apiGet<MasterBundle>('/master/bundle');
         setMaster(bundle);
+        saveOfflineSession(me, bundle);
       } catch {
-        setStoredToken(null);
-        setUser(null);
+        // Only clear session if token was cleared by an explicit HTTP 401; otherwise keep cached offline session
+        if (!getStoredToken()) {
+          setUser(null);
+          setMaster(null);
+        } else if (cached.user) {
+          setUser(cached.user);
+          if (cached.master) setMaster(cached.master);
+        }
       } finally {
         setIsLoading(false);
       }
@@ -69,16 +98,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.data.user);
     const bundle = await apiGet<MasterBundle>('/master/bundle');
     setMaster(bundle);
+    saveOfflineSession(res.data.user, bundle);
     return res.data.user;
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await apiPost('/auth/logout');
-    } catch {
-      // ignore if token already expired
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      try {
+        await apiPost('/auth/logout');
+      } catch {
+        // ignore if token already expired or offline
+      }
     }
     setStoredToken(null);
+    clearOfflineCache();
     setUser(null);
     setMaster(null);
   }, []);
@@ -104,3 +137,4 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
+

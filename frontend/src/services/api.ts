@@ -1,5 +1,15 @@
 import axios, { type AxiosError } from 'axios';
 import type { ApiEnvelope } from '../types/erp';
+import {
+  clearOfflineCache,
+  enqueueOfflineRequest,
+  getOutboxQueue,
+  loadCachedResponse,
+  markSyncedNow,
+  removeQueuedRequest,
+  saveCachedResponse,
+  setSyncState,
+} from './offlineStore';
 
 const TOKEN_KEY = 'dipen_erp_jwt';
 
@@ -40,6 +50,14 @@ function endRequest() {
       notifyLoading(false);
     }
   }
+}
+
+function isOfflineNetworkFailure(error: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+  if (axios.isAxiosError(error)) {
+    return !error.response && error.code !== 'ERR_CANCELED';
+  }
+  return false;
 }
 
 export function subscribeDelayedLoading(listener: LoadingListener): () => void {
@@ -91,32 +109,149 @@ apiClient.interceptors.response.use(
     endRequest();
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
       setStoredToken(null);
+      clearOfflineCache();
       unauthorizedListeners.forEach((fn) => fn());
     }
+    return Promise.reject(error);
+  }
+);
+
+function formatApiError(error: unknown): Error {
+  if (axios.isAxiosError<ApiEnvelope<unknown>>(error)) {
     const msg =
       error.response?.data?.message ||
       error.message ||
       'Network or server error occurred';
-    return Promise.reject(new Error(msg));
+    return new Error(msg);
   }
-);
+  return error instanceof Error ? error : new Error('Network or server error occurred');
+}
+
+function canQueueOffline(url: string, body?: unknown): boolean {
+  if (url.startsWith('/auth/')) return false;
+  if (typeof FormData !== 'undefined' && body instanceof FormData) return false;
+  return true;
+}
 
 export async function apiGet<T>(url: string, params?: Record<string, unknown>): Promise<T> {
-  const res = await apiClient.get<ApiEnvelope<T>>(url, { params });
-  return res.data.data;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    const cached = loadCachedResponse<T>(url, params);
+    if (cached !== null) return cached;
+    throw new Error('Offline mode: this module has not been cached yet. Connect once online to download it.');
+  }
+  try {
+    const res = await apiClient.get<ApiEnvelope<T>>(url, { params });
+    saveCachedResponse(url, res.data.data, params);
+    return res.data.data;
+  } catch (err) {
+    if (isOfflineNetworkFailure(err)) {
+      const cached = loadCachedResponse<T>(url, params);
+      if (cached !== null) return cached;
+    }
+    throw formatApiError(err);
+  }
+}
+
+function queuedEnvelope<T>(message: string): ApiEnvelope<T> {
+  return {
+    success: true,
+    message,
+    data: {} as T,
+    timestamp: new Date().toISOString(),
+  };
 }
 
 export async function apiPost<T>(url: string, body?: unknown): Promise<ApiEnvelope<T>> {
-  const res = await apiClient.post<ApiEnvelope<T>>(url, body);
-  return res.data;
+  if (typeof navigator !== 'undefined' && !navigator.onLine && canQueueOffline(url, body)) {
+    enqueueOfflineRequest({ method: 'POST', url, body });
+    return queuedEnvelope<T>('Saved offline — queued to sync automatically when back online');
+  }
+  try {
+    const res = await apiClient.post<ApiEnvelope<T>>(url, body);
+    return res.data;
+  } catch (err) {
+    if (isOfflineNetworkFailure(err) && canQueueOffline(url, body)) {
+      enqueueOfflineRequest({ method: 'POST', url, body });
+      return queuedEnvelope<T>('Saved offline — queued to sync automatically when back online');
+    }
+    throw formatApiError(err);
+  }
 }
 
 export async function apiPatch<T>(url: string, body?: unknown): Promise<ApiEnvelope<T>> {
-  const res = await apiClient.patch<ApiEnvelope<T>>(url, body);
-  return res.data;
+  if (typeof navigator !== 'undefined' && !navigator.onLine && canQueueOffline(url, body)) {
+    enqueueOfflineRequest({ method: 'PATCH', url, body });
+    return queuedEnvelope<T>('Update saved offline — queued to sync automatically when back online');
+  }
+  try {
+    const res = await apiClient.patch<ApiEnvelope<T>>(url, body);
+    return res.data;
+  } catch (err) {
+    if (isOfflineNetworkFailure(err) && canQueueOffline(url, body)) {
+      enqueueOfflineRequest({ method: 'PATCH', url, body });
+      return queuedEnvelope<T>('Update saved offline — queued to sync automatically when back online');
+    }
+    throw formatApiError(err);
+  }
 }
 
 export async function apiDelete<T>(url: string): Promise<ApiEnvelope<T>> {
-  const res = await apiClient.delete<ApiEnvelope<T>>(url);
-  return res.data;
+  if (typeof navigator !== 'undefined' && !navigator.onLine && canQueueOffline(url)) {
+    enqueueOfflineRequest({ method: 'DELETE', url });
+    return queuedEnvelope<T>('Delete saved offline — queued to sync automatically when back online');
+  }
+  try {
+    const res = await apiClient.delete<ApiEnvelope<T>>(url);
+    return res.data;
+  } catch (err) {
+    if (isOfflineNetworkFailure(err) && canQueueOffline(url)) {
+      enqueueOfflineRequest({ method: 'DELETE', url });
+      return queuedEnvelope<T>('Delete saved offline — queued to sync automatically when back online');
+    }
+    throw formatApiError(err);
+  }
 }
+
+export async function syncOfflineQueue(): Promise<{ synced: number; remaining: number; error: string | null }> {
+  const queue = getOutboxQueue();
+  if (queue.length === 0) {
+    return { synced: 0, remaining: 0, error: null };
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { synced: 0, remaining: queue.length, error: 'Still offline' };
+  }
+
+  setSyncState(true, null);
+  let synced = 0;
+  let lastError: string | null = null;
+
+  for (const item of queue) {
+    try {
+      if (item.method === 'POST') {
+        await apiClient.post(item.url, item.body);
+      } else if (item.method === 'PATCH') {
+        await apiClient.patch(item.url, item.body);
+      } else if (item.method === 'DELETE') {
+        await apiClient.delete(item.url);
+      }
+      removeQueuedRequest(item.id);
+      synced += 1;
+    } catch (err) {
+      if (isOfflineNetworkFailure(err)) {
+        lastError = 'Connection dropped during sync — remaining items will retry automatically.';
+        break;
+      }
+      // Server returned an explicit validation/conflict error — keep record visible in error message and drop poison item
+      lastError = formatApiError(err).message;
+      removeQueuedRequest(item.id);
+    }
+  }
+
+  if (synced > 0) {
+    markSyncedNow();
+  }
+  const remaining = getOutboxQueue().length;
+  setSyncState(false, lastError);
+  return { synced, remaining, error: lastError };
+}
+
