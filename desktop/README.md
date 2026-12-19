@@ -18,7 +18,7 @@ Where your offline desktop data is stored on Windows:
 ---
 
 ## Option 2: Build `.exe` directly on your Windows PC
-1. Make sure **Node.js 20 or 22 LTS** is installed.
+1. Make sure **Node.js 22 LTS or Node.js 24** is installed.
 2. Double-click **`desktop\build-windows-exe.bat`**.
 3. Your installer will be created at:
    `desktop\release\DIPEN-SYSTEM-Setup-1.0.0.exe`

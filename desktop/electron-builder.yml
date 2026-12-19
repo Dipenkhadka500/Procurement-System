@@ -3,12 +3,14 @@ productName: DIPEN SYSTEM
 copyright: Copyright © 2026 Birat Healthcare Industries Pvt. Ltd
 directories:
   output: release
+npmRebuild: false
 files:
   - main.cjs
   - preload.cjs
   - icon.ico
   - dist-server/**/*
   - node_modules/better-sqlite3/**/*
+  - node_modules/node-addon-api/**/*
 extraResources:
   - from: ../dist
     to: dist
