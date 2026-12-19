@@ -49,8 +49,10 @@ function ensureColumn(db: Database.Database, table: string, column: string, defi
 function runMigrations(db: Database.Database): void {
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
   const candidatePaths = [
+    ...(process.env.DIPEN_MIGRATION_PATH ? [process.env.DIPEN_MIGRATION_PATH] : []),
     path.resolve(process.cwd(), 'database/migrations/001_init_schema.sql'),
     path.resolve(moduleDir, 'migrations/001_init_schema.sql'),
+    path.resolve(moduleDir, '../database/migrations/001_init_schema.sql'),
   ];
   const migrationPath = candidatePaths.find((p) => fs.existsSync(p));
   if (!migrationPath) {

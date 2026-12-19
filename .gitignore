@@ -8,4 +8,6 @@ coverage/
 !.env.example
 database/data/
 backend/uploads/
-
+desktop/node_modules/
+desktop/dist-server/
+desktop/release/

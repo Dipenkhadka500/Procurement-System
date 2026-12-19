@@ -1,0 +1,36 @@
+appId: com.dipensystem.erp
+productName: DIPEN SYSTEM
+copyright: Copyright © 2026 Birat Healthcare Industries Pvt. Ltd
+directories:
+  output: release
+files:
+  - main.cjs
+  - preload.cjs
+  - icon.ico
+  - dist-server/**/*
+  - node_modules/better-sqlite3/**/*
+extraResources:
+  - from: ../dist
+    to: dist
+  - from: ../database/migrations
+    to: database/migrations
+asarUnpack:
+  - "**/*.node"
+win:
+  icon: icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: DIPEN-SYSTEM-Setup-${version}.exe
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: DIPEN SYSTEM
+  installerIcon: icon.ico
+  uninstallerIcon: icon.ico
+  installerHeaderIcon: icon.ico
+  deleteAppDataOnUninstall: false

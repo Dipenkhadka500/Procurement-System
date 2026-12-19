@@ -1,0 +1,22 @@
+{
+  "name": "dipen-system-desktop",
+  "version": "1.0.0",
+  "description": "DIPEN SYSTEM — Enterprise Manufacturing ERP (Windows Desktop Edition)",
+  "main": "main.cjs",
+  "author": "Birat Healthcare Industries Pvt. Ltd",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "postinstall": "electron-builder install-app-deps",
+    "bundle:server": "node build-server.mjs",
+    "start": "electron .",
+    "build:win": "node build-server.mjs && electron-builder --win nsis --config electron-builder.yml"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  },
+  "devDependencies": {
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12"
+  }
+}
