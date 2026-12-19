@@ -115,3 +115,8 @@ export async function apiPatch<T>(url: string, body?: unknown): Promise<ApiEnvel
   const res = await apiClient.patch<ApiEnvelope<T>>(url, body);
   return res.data;
 }
+
+export async function apiDelete<T>(url: string): Promise<ApiEnvelope<T>> {
+  const res = await apiClient.delete<ApiEnvelope<T>>(url);
+  return res.data;
+}

@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { getDb, withTransaction } from '../../../database/db.ts';
 import { ConflictError, NotFoundError } from '../exception/AppError.ts';
-import { logAudit } from '../util/sequence.ts';
+import { logAudit, nextMasterCode } from '../util/sequence.ts';
 import type { AuthUser } from '../security/auth.ts';
 
 export function getMasterBundle() {
@@ -116,13 +116,14 @@ export function upsertSupplier(
     }
 
     const id = crypto.randomUUID();
+    const supplierCode = payload.supplierCode?.trim() || nextMasterCode(db, 'suppliers', 'supplier_code', 'SUP', 4);
     db.prepare(
       `INSERT INTO suppliers
        (id, supplier_code, name, pan_number, gst_number, contact_person, phone, email, country, address, payment_terms, currency, lead_time_days, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
-      payload.supplierCode,
+      supplierCode,
       payload.name,
       payload.panNumber || null,
       payload.gstNumber || null,
@@ -136,8 +137,8 @@ export function upsertSupplier(
       payload.leadTimeDays,
       user.id
     );
-    logAudit(db, user.id, user.username, 'CREATE_SUPPLIER', 'MASTER', id, `Created supplier ${payload.name}`);
-    return { id };
+    logAudit(db, user.id, user.username, 'CREATE_SUPPLIER', 'MASTER', id, `Created supplier ${supplierCode}: ${payload.name}`);
+    return { id, supplierCode };
   });
 }
 
@@ -165,11 +166,12 @@ export function upsertFreightForwarder(
     }
 
     const id = crypto.randomUUID();
+    const ffCode = payload.code?.trim() || nextMasterCode(db, 'freight_forwarders', 'code', 'FF', 4);
     db.prepare(
       `INSERT INTO freight_forwarders (id, code, name, address, contact_person, phone, email, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(id, payload.code, payload.name, payload.address, payload.contactPerson, payload.phone, payload.email, user.id);
-    logAudit(db, user.id, user.username, 'CREATE_FORWARDER', 'MASTER', id, `Created forwarder ${payload.name}`);
-    return { id };
+    ).run(id, ffCode, payload.name, payload.address, payload.contactPerson, payload.phone, payload.email, user.id);
+    logAudit(db, user.id, user.username, 'CREATE_FORWARDER', 'MASTER', id, `Created forwarder ${ffCode}: ${payload.name}`);
+    return { id, code: ffCode };
   });
 }
 
@@ -216,11 +218,12 @@ export function upsertItem(
 ) {
   return withTransaction((db) => {
     let itemId = payload.id;
+    let resolvedItemCode = payload.itemCode?.trim() || '';
     if (itemId) {
       db.prepare(
         `UPDATE items SET item_code = ?, item_name = ?, category_id = ?, unit_id = ?, hsn_code = ?, reorder_level = ?, standard_rate = ?, description = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?`
       ).run(
-        payload.itemCode,
+        resolvedItemCode,
         payload.itemName,
         payload.categoryId,
         payload.unitId,
@@ -231,15 +234,16 @@ export function upsertItem(
         user.id,
         itemId
       );
-      logAudit(db, user.id, user.username, 'UPDATE_ITEM', 'MASTER', itemId, `Updated item ${payload.itemCode}`);
+      logAudit(db, user.id, user.username, 'UPDATE_ITEM', 'MASTER', itemId, `Updated item ${resolvedItemCode}`);
     } else {
       itemId = crypto.randomUUID();
+      resolvedItemCode = payload.itemCode?.trim() || nextMasterCode(db, 'items', 'item_code', 'ITM', 4);
       db.prepare(
         `INSERT INTO items (id, item_code, item_name, category_id, unit_id, hsn_code, reorder_level, standard_rate, description, created_by, updated_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         itemId,
-        payload.itemCode,
+        resolvedItemCode,
         payload.itemName,
         payload.categoryId,
         payload.unitId,
@@ -250,7 +254,7 @@ export function upsertItem(
         user.id,
         user.id
       );
-      logAudit(db, user.id, user.username, 'CREATE_ITEM', 'MASTER', itemId, `Created item ${payload.itemCode}`);
+      logAudit(db, user.id, user.username, 'CREATE_ITEM', 'MASTER', itemId, `Created item ${resolvedItemCode}`);
     }
 
     if (payload.conversion && payload.conversion.factor > 0) {
@@ -270,7 +274,7 @@ export function upsertItem(
       );
     }
 
-    return { id: itemId };
+    return { id: itemId, itemCode: resolvedItemCode };
   });
 }
 
@@ -454,15 +458,16 @@ export function createWarehouse(
       return { id: payload.id };
     }
     const id = crypto.randomUUID();
+    const whCode = payload.code?.trim() || nextMasterCode(db, 'warehouses', 'code', 'WH', 4);
     db.prepare('INSERT INTO warehouses (id, code, name, location, manager_name) VALUES (?, ?, ?, ?, ?)').run(
       id,
-      payload.code,
+      whCode,
       payload.name,
       payload.location,
       payload.managerName || null
     );
-    logAudit(db, user.id, user.username, 'CREATE_WAREHOUSE', 'MASTER', id, `Created warehouse ${payload.name}`);
-    return { id };
+    logAudit(db, user.id, user.username, 'CREATE_WAREHOUSE', 'MASTER', id, `Created warehouse ${whCode}: ${payload.name}`);
+    return { id, code: whCode };
   });
 }
 
@@ -472,11 +477,12 @@ export function createCustomer(
 ) {
   return withTransaction((db) => {
     const id = crypto.randomUUID();
+    const custCode = payload.code?.trim() || nextMasterCode(db, 'customers', 'code', 'CUS', 4);
     db.prepare(
       'INSERT INTO customers (id, code, name, pan_vat_number, contact_person, phone, email, address) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     ).run(
       id,
-      payload.code,
+      custCode,
       payload.name,
       payload.panVatNumber || null,
       payload.contactPerson,
@@ -484,8 +490,8 @@ export function createCustomer(
       payload.email || null,
       payload.address
     );
-    logAudit(db, user.id, user.username, 'CREATE_CUSTOMER', 'MASTER', id, `Created customer ${payload.name}`);
-    return { id };
+    logAudit(db, user.id, user.username, 'CREATE_CUSTOMER', 'MASTER', id, `Created customer ${custCode}: ${payload.name}`);
+    return { id, code: custCode };
   });
 }
 
@@ -498,7 +504,8 @@ export function listUsersAndRoles() {
       `SELECT u.id, u.username, u.email, u.full_name, u.phone, u.is_active, u.last_login_at,
               d.name AS department_name, u.department_id,
               GROUP_CONCAT(r.name, ', ') AS roles,
-              GROUP_CONCAT(r.id, ',') AS role_ids
+              GROUP_CONCAT(r.id, ',') AS role_ids,
+              GROUP_CONCAT(r.code, ',') AS role_codes
        FROM users u
        LEFT JOIN departments d ON d.id = u.department_id
        LEFT JOIN user_roles ur ON ur.user_id = u.id
@@ -506,20 +513,166 @@ export function listUsersAndRoles() {
        GROUP BY u.id
        ORDER BY u.created_at ASC`
     )
-    .all();
+    .all() as Array<Record<string, unknown>>;
 
-  const roles = db.prepare('SELECT * FROM roles ORDER BY name').all() as Array<Record<string, unknown>>;
+  const roles = db
+    .prepare(
+      `SELECT r.*,
+              (SELECT COUNT(*) FROM user_roles ur WHERE ur.role_id = r.id) AS user_count
+       FROM roles r
+       ORDER BY CASE WHEN r.code = 'SUPER_ADMIN' THEN 0 ELSE 1 END, r.name ASC`
+    )
+    .all() as Array<Record<string, unknown>>;
   const perms = db.prepare('SELECT * FROM permissions ORDER BY module, code').all();
   const rolePermStmt = db.prepare('SELECT permission_id FROM role_permissions WHERE role_id = ?');
 
   return {
-    users,
+    users: users.map((u) => ({
+      ...u,
+      roleIds: u.role_ids ? String(u.role_ids).split(',').filter(Boolean) : [],
+      roleCodes: u.role_codes ? String(u.role_codes).split(',').filter(Boolean) : [],
+    })),
     roles: roles.map((r) => ({
       ...r,
       permissionIds: (rolePermStmt.all(r.id) as Array<{ permission_id: string }>).map((p) => p.permission_id),
     })),
     permissions: perms,
   };
+}
+
+function normalizeRoleCode(name: string, explicitCode?: string): string {
+  const source = explicitCode?.trim() || name.trim();
+  const cleaned = source
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return cleaned || `ROLE_${Date.now()}`;
+}
+
+export function createRole(
+  payload: {
+    name: string;
+    code?: string;
+    description?: string;
+    permissionIds: string[];
+  },
+  actor: AuthUser
+) {
+  return withTransaction((db) => {
+    const code = normalizeRoleCode(payload.name, payload.code);
+    const exists = db.prepare('SELECT id FROM roles WHERE UPPER(code) = UPPER(?) OR LOWER(name) = LOWER(?)').get(code, payload.name.trim());
+    if (exists) {
+      throw new ConflictError(`A role with name "${payload.name}" or code "${code}" already exists`);
+    }
+
+    const id = crypto.randomUUID();
+    db.prepare('INSERT INTO roles (id, code, name, description) VALUES (?, ?, ?, ?)').run(
+      id,
+      code,
+      payload.name.trim(),
+      payload.description?.trim() || null
+    );
+
+    const uniquePermIds = Array.from(new Set(payload.permissionIds));
+    const insertRp = db.prepare('INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)');
+    for (const permId of uniquePermIds) {
+      const valid = db.prepare('SELECT id FROM permissions WHERE id = ?').get(permId);
+      if (valid) insertRp.run(id, permId);
+    }
+
+    logAudit(
+      db,
+      actor.id,
+      actor.username,
+      'CREATE_ROLE',
+      'SECURITY',
+      id,
+      `Created role ${code} (${payload.name.trim()}) with ${uniquePermIds.length} permissions`
+    );
+    return { id, code, name: payload.name.trim(), permissionCount: uniquePermIds.length };
+  });
+}
+
+export function updateRole(
+  roleId: string,
+  payload: {
+    name: string;
+    description?: string;
+    permissionIds: string[];
+  },
+  actor: AuthUser
+) {
+  return withTransaction((db) => {
+    const role = db.prepare('SELECT id, code, name FROM roles WHERE id = ?').get(roleId) as
+      | { id: string; code: string; name: string }
+      | undefined;
+    if (!role) throw new NotFoundError('Role not found');
+
+    const dup = db
+      .prepare('SELECT id FROM roles WHERE LOWER(name) = LOWER(?) AND id != ?')
+      .get(payload.name.trim(), roleId);
+    if (dup) {
+      throw new ConflictError(`Another role named "${payload.name}" already exists`);
+    }
+
+    const uniquePermIds = Array.from(new Set(payload.permissionIds));
+    if (role.code === 'SUPER_ADMIN') {
+      const userAdminPerm = db.prepare("SELECT id FROM permissions WHERE code = 'USER_ADMIN'").get() as
+        | { id: string }
+        | undefined;
+      if (userAdminPerm && !uniquePermIds.includes(userAdminPerm.id)) {
+        uniquePermIds.push(userAdminPerm.id);
+      }
+    }
+
+    db.prepare('UPDATE roles SET name = ?, description = ? WHERE id = ?').run(
+      payload.name.trim(),
+      payload.description?.trim() || null,
+      roleId
+    );
+
+    db.prepare('DELETE FROM role_permissions WHERE role_id = ?').run(roleId);
+    const insertRp = db.prepare('INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)');
+    for (const permId of uniquePermIds) {
+      const valid = db.prepare('SELECT id FROM permissions WHERE id = ?').get(permId);
+      if (valid) insertRp.run(roleId, permId);
+    }
+
+    logAudit(
+      db,
+      actor.id,
+      actor.username,
+      'UPDATE_ROLE',
+      'SECURITY',
+      roleId,
+      `Updated role ${role.code} (${payload.name.trim()}) with ${uniquePermIds.length} permissions`
+    );
+    return { id: roleId, code: role.code, permissionCount: uniquePermIds.length };
+  });
+}
+
+export function deleteRole(roleId: string, actor: AuthUser) {
+  return withTransaction((db) => {
+    const role = db.prepare('SELECT id, code, name FROM roles WHERE id = ?').get(roleId) as
+      | { id: string; code: string; name: string }
+      | undefined;
+    if (!role) throw new NotFoundError('Role not found');
+    if (role.code === 'SUPER_ADMIN') {
+      throw new ConflictError('The Super Admin system role cannot be deleted');
+    }
+
+    const assigned = db.prepare('SELECT COUNT(*) AS cnt FROM user_roles WHERE role_id = ?').get(roleId) as { cnt: number };
+    if (assigned.cnt > 0) {
+      throw new ConflictError(
+        `Cannot delete "${role.name}" because ${assigned.cnt} user(s) are currently assigned to it. Reassign those users first.`
+      );
+    }
+
+    db.prepare('DELETE FROM role_permissions WHERE role_id = ?').run(roleId);
+    db.prepare('DELETE FROM roles WHERE id = ?').run(roleId);
+    logAudit(db, actor.id, actor.username, 'DELETE_ROLE', 'SECURITY', roleId, `Deleted role ${role.code} (${role.name})`);
+    return { id: roleId, deleted: true };
+  });
 }
 
 export function createUser(
@@ -530,23 +683,152 @@ export function createUser(
     password: string;
     departmentId?: string;
     phone?: string;
-    roleId: string;
+    roleId?: string;
+    roleIds?: string[];
   },
   actor: AuthUser
 ) {
   return withTransaction((db) => {
-    const exists = db.prepare('SELECT id FROM users WHERE username = ? OR email = ?').get(payload.username, payload.email);
+    const cleanUsername = payload.username.trim();
+    const cleanEmail = payload.email.trim().toLowerCase();
+    const exists = db
+      .prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)')
+      .get(cleanUsername, cleanEmail);
     if (exists) throw new ConflictError('Username or email already exists');
+
+    const resolvedRoleIds = Array.from(
+      new Set([...(payload.roleIds || []), ...(payload.roleId ? [payload.roleId] : [])].filter(Boolean))
+    );
+    if (resolvedRoleIds.length === 0) {
+      throw new ConflictError('At least one role must be assigned to the user');
+    }
 
     const id = crypto.randomUUID();
     const hash = bcrypt.hashSync(payload.password, 10);
     db.prepare(
       'INSERT INTO users (id, username, email, full_name, password_hash, department_id, phone) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run(id, payload.username, payload.email, payload.fullName, hash, payload.departmentId || null, payload.phone || null);
+    ).run(id, cleanUsername, cleanEmail, payload.fullName.trim(), hash, payload.departmentId || null, payload.phone?.trim() || null);
 
-    db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)').run(id, payload.roleId);
-    logAudit(db, actor.id, actor.username, 'CREATE_USER', 'SECURITY', id, `Created user ${payload.username}`);
-    return { id };
+    const insertUr = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
+    for (const rid of resolvedRoleIds) {
+      const validRole = db.prepare('SELECT id FROM roles WHERE id = ?').get(rid);
+      if (!validRole) throw new NotFoundError('Selected role was not found');
+      insertUr.run(id, rid);
+    }
+
+    logAudit(
+      db,
+      actor.id,
+      actor.username,
+      'CREATE_USER',
+      'SECURITY',
+      id,
+      `Created user ${cleanUsername} with ${resolvedRoleIds.length} role(s)`
+    );
+    return { id, username: cleanUsername };
+  });
+}
+
+export function updateUser(
+  userId: string,
+  payload: {
+    username: string;
+    email: string;
+    fullName: string;
+    password?: string;
+    departmentId?: string;
+    phone?: string;
+    roleIds: string[];
+    isActive?: boolean;
+  },
+  actor: AuthUser
+) {
+  return withTransaction((db) => {
+    const existing = db.prepare('SELECT id, username, is_active FROM users WHERE id = ?').get(userId) as
+      | { id: string; username: string; is_active: number }
+      | undefined;
+    if (!existing) throw new NotFoundError('User not found');
+
+    const cleanUsername = payload.username.trim();
+    const cleanEmail = payload.email.trim().toLowerCase();
+    const conflict = db
+      .prepare('SELECT id FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND id != ?')
+      .get(cleanUsername, cleanEmail, userId);
+    if (conflict) throw new ConflictError('Another user already uses that username or email');
+
+    const resolvedRoleIds = Array.from(new Set(payload.roleIds.filter(Boolean)));
+    if (resolvedRoleIds.length === 0) {
+      throw new ConflictError('At least one role must remain assigned to the user');
+    }
+
+    if (userId === actor.id && payload.isActive === false) {
+      throw new ConflictError('You cannot deactivate your own active session account');
+    }
+
+    if (payload.password && payload.password.trim().length > 0) {
+      if (payload.password.trim().length < 6) {
+        throw new ConflictError('Password must be at least 6 characters long');
+      }
+      const hash = bcrypt.hashSync(payload.password, 10);
+      db.prepare(
+        `UPDATE users
+         SET username = ?, email = ?, full_name = ?, password_hash = ?, department_id = ?, phone = ?, is_active = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      ).run(
+        cleanUsername,
+        cleanEmail,
+        payload.fullName.trim(),
+        hash,
+        payload.departmentId || null,
+        payload.phone?.trim() || null,
+        payload.isActive === undefined ? existing.is_active : payload.isActive ? 1 : 0,
+        userId
+      );
+    } else {
+      db.prepare(
+        `UPDATE users
+         SET username = ?, email = ?, full_name = ?, department_id = ?, phone = ?, is_active = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      ).run(
+        cleanUsername,
+        cleanEmail,
+        payload.fullName.trim(),
+        payload.departmentId || null,
+        payload.phone?.trim() || null,
+        payload.isActive === undefined ? existing.is_active : payload.isActive ? 1 : 0,
+        userId
+      );
+    }
+
+    // Protect current user from losing SUPER_ADMIN / USER_ADMIN access accidentally
+    if (userId === actor.id && actor.roles.includes('SUPER_ADMIN')) {
+      const superRole = db.prepare("SELECT id FROM roles WHERE code = 'SUPER_ADMIN'").get() as
+        | { id: string }
+        | undefined;
+      if (superRole && !resolvedRoleIds.includes(superRole.id)) {
+        resolvedRoleIds.push(superRole.id);
+      }
+    }
+
+    db.prepare('DELETE FROM user_roles WHERE user_id = ?').run(userId);
+    const insertUr = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
+    for (const rid of resolvedRoleIds) {
+      const validRole = db.prepare('SELECT id FROM roles WHERE id = ?').get(rid);
+      if (!validRole) throw new NotFoundError('Selected role was not found');
+      insertUr.run(userId, rid);
+    }
+
+    const passwordNote = payload.password?.trim() ? ' (password reset)' : '';
+    logAudit(
+      db,
+      actor.id,
+      actor.username,
+      'UPDATE_USER',
+      'SECURITY',
+      userId,
+      `Updated user ${cleanUsername}${passwordNote}`
+    );
+    return { id: userId, username: cleanUsername };
   });
 }
 
@@ -555,17 +837,302 @@ export function toggleUserActive(userId: string, isActive: boolean, actor: AuthU
     if (userId === actor.id) {
       throw new ConflictError('You cannot deactivate your own active session account');
     }
-    db.prepare('UPDATE users SET is_active = ?, updated_at = datetime(\'now\') WHERE id = ?').run(isActive ? 1 : 0, userId);
+    db.prepare("UPDATE users SET is_active = ?, updated_at = datetime('now') WHERE id = ?").run(isActive ? 1 : 0, userId);
     logAudit(db, actor.id, actor.username, 'TOGGLE_USER_STATUS', 'SECURITY', userId, `Set user active=${isActive}`);
     return { id: userId, isActive };
   });
 }
 
+// ======================== DATE-WISE EXCHANGE RATES ========================
+
+interface ExchangeRateHistoryRow {
+  id: string;
+  effective_date: string;
+  usd_rate: number;
+  inr_rate: number;
+  eur_rate: number;
+  gbp_rate: number;
+  cny_rate: number;
+  remarks: string | null;
+  updated_by: string | null;
+  updated_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function syncLatestLegacyExchangeRates(db: ReturnType<typeof getDb>, actorId: string | null): void {
+  const latest = db
+    .prepare('SELECT * FROM exchange_rate_history ORDER BY effective_date DESC LIMIT 1')
+    .get() as ExchangeRateHistoryRow | undefined;
+  if (!latest) return;
+
+  const updates: Array<[string, string, number]> = [
+    ['USD', 'US Dollar', latest.usd_rate],
+    ['INR', 'Indian Rupee', latest.inr_rate],
+    ['EUR', 'Euro', latest.eur_rate],
+    ['GBP', 'British Pound Sterling', latest.gbp_rate],
+    ['CNY', 'Chinese Yuan', latest.cny_rate],
+    ['NPR', 'Nepalese Rupee', 1.0],
+  ];
+  for (const [code, name, rate] of updates) {
+    db.prepare(
+      `INSERT INTO exchange_rates (id, currency_code, currency_name, rate_to_npr, effective_date, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(currency_code) DO UPDATE SET
+         rate_to_npr = excluded.rate_to_npr,
+         effective_date = excluded.effective_date,
+         updated_by = excluded.updated_by,
+         updated_at = datetime('now')`
+    ).run(crypto.randomUUID(), code, name, rate, latest.effective_date, actorId);
+  }
+}
+
+export function listExchangeRateHistory(): ExchangeRateHistoryRow[] {
+  const db = getDb();
+  return db
+    .prepare('SELECT * FROM exchange_rate_history ORDER BY effective_date DESC, updated_at DESC')
+    .all() as ExchangeRateHistoryRow[];
+}
+
+export function getExchangeRateForDate(dateStr: string) {
+  const db = getDb();
+  const cleanDate = dateStr.slice(0, 10);
+  const exact = db
+    .prepare('SELECT * FROM exchange_rate_history WHERE effective_date = ?')
+    .get(cleanDate) as ExchangeRateHistoryRow | undefined;
+  if (exact) {
+    return { effectiveDate: cleanDate, isExact: true, sourceDate: exact.effective_date, record: exact };
+  }
+  const prior = db
+    .prepare('SELECT * FROM exchange_rate_history WHERE effective_date < ? ORDER BY effective_date DESC LIMIT 1')
+    .get(cleanDate) as ExchangeRateHistoryRow | undefined;
+  if (prior) {
+    return { effectiveDate: cleanDate, isExact: false, sourceDate: prior.effective_date, record: prior };
+  }
+  const earliest = db
+    .prepare('SELECT * FROM exchange_rate_history ORDER BY effective_date ASC LIMIT 1')
+    .get() as ExchangeRateHistoryRow | undefined;
+  return {
+    effectiveDate: cleanDate,
+    isExact: false,
+    sourceDate: earliest?.effective_date || null,
+    record: earliest || null,
+  };
+}
+
+export function upsertExchangeRateHistory(
+  payload: {
+    effectiveDate: string;
+    usdRate: number;
+    inrRate: number;
+    eurRate: number;
+    gbpRate: number;
+    cnyRate: number;
+    remarks?: string;
+    recalculateExisting?: boolean;
+  },
+  actor: AuthUser
+) {
+  return withTransaction((db) => {
+    const cleanDate = payload.effectiveDate.slice(0, 10);
+    const existing = db
+      .prepare('SELECT id FROM exchange_rate_history WHERE effective_date = ?')
+      .get(cleanDate) as { id: string } | undefined;
+
+    const id = existing?.id || crypto.randomUUID();
+    if (existing) {
+      db.prepare(
+        `UPDATE exchange_rate_history
+         SET usd_rate = ?, inr_rate = ?, eur_rate = ?, gbp_rate = ?, cny_rate = ?,
+             remarks = ?, updated_by = ?, updated_by_name = ?, updated_at = datetime('now')
+         WHERE effective_date = ?`
+      ).run(
+        payload.usdRate,
+        payload.inrRate,
+        payload.eurRate,
+        payload.gbpRate,
+        payload.cnyRate,
+        payload.remarks?.trim() || null,
+        actor.id,
+        actor.username,
+        cleanDate
+      );
+    } else {
+      db.prepare(
+        `INSERT INTO exchange_rate_history
+         (id, effective_date, usd_rate, inr_rate, eur_rate, gbp_rate, cny_rate, remarks, updated_by, updated_by_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        id,
+        cleanDate,
+        payload.usdRate,
+        payload.inrRate,
+        payload.eurRate,
+        payload.gbpRate,
+        payload.cnyRate,
+        payload.remarks?.trim() || null,
+        actor.id,
+        actor.username
+      );
+    }
+
+    // Keep legacy exchange_rates table synced to the latest effective date
+    syncLatestLegacyExchangeRates(db, actor.id);
+
+    const recalculated = { posUpdated: 0, paymentsUpdated: 0, freightQuotesUpdated: 0, grnsUpdated: 0 };
+    if (payload.recalculateExisting) {
+      const rateLookup: Record<string, number> = {
+        NPR: 1,
+        USD: payload.usdRate,
+        INR: payload.inrRate,
+        EUR: payload.eurRate,
+        GBP: payload.gbpRate,
+        CNY: payload.cnyRate,
+      };
+
+      const pos = db
+        .prepare('SELECT id, currency, total_amount FROM purchase_orders WHERE po_date = ?')
+        .all(cleanDate) as Array<{ id: string; currency: string; total_amount: number }>;
+      for (const po of pos) {
+        const r = rateLookup[String(po.currency || 'NPR').toUpperCase()];
+        if (!r) continue;
+        const newTotalNpr = Number((Number(po.total_amount || 0) * r).toFixed(4));
+        db.prepare(
+          "UPDATE purchase_orders SET exchange_rate_npr = ?, total_amount_npr = ?, updated_at = datetime('now') WHERE id = ?"
+        ).run(r, newTotalNpr, po.id);
+        recalculated.posUpdated += 1;
+      }
+
+      const payments = db
+        .prepare('SELECT id, currency, amount FROM payments WHERE payment_date = ?')
+        .all(cleanDate) as Array<{ id: string; currency: string; amount: number }>;
+      for (const p of payments) {
+        const r = rateLookup[String(p.currency || 'NPR').toUpperCase()];
+        if (!r) continue;
+        const newAmountNpr = Number((Number(p.amount || 0) * r).toFixed(4));
+        db.prepare(
+          "UPDATE payments SET exchange_rate_npr = ?, amount_npr = ?, updated_at = datetime('now') WHERE id = ?"
+        ).run(r, newAmountNpr, p.id);
+        recalculated.paymentsUpdated += 1;
+      }
+
+      const fqs = db
+        .prepare('SELECT id, sea_freight_usd, lorry_freight_inr FROM freight_quotations WHERE quotation_date = ?')
+        .all(cleanDate) as Array<{ id: string; sea_freight_usd: number; lorry_freight_inr: number }>;
+      for (const fq of fqs) {
+        const seaNpr = Number((Number(fq.sea_freight_usd || 0) * payload.usdRate).toFixed(2));
+        const lorryNpr = Number((Number(fq.lorry_freight_inr || 0) * payload.inrRate).toFixed(2));
+        const totalNpr = Number((seaNpr + lorryNpr).toFixed(2));
+        db.prepare(
+          `UPDATE freight_quotations
+           SET usd_rate_npr = ?, inr_rate_npr = ?, sea_freight_npr = ?, lorry_freight_npr = ?, total_cost_npr = ?, updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(payload.usdRate, payload.inrRate, seaNpr, lorryNpr, totalNpr, fq.id);
+        recalculated.freightQuotesUpdated += 1;
+      }
+
+      const grns = db
+        .prepare('SELECT id, currency, exchange_rate_npr, total_value_npr FROM grn WHERE grn_date = ?')
+        .all(cleanDate) as Array<{ id: string; currency: string; exchange_rate_npr: number; total_value_npr: number }>;
+      for (const g of grns) {
+        const newRate = rateLookup[String(g.currency || 'NPR').toUpperCase()];
+        if (!newRate || !g.exchange_rate_npr || g.exchange_rate_npr <= 0) continue;
+        const factor = newRate / g.exchange_rate_npr;
+        const newVal = Number((Number(g.total_value_npr || 0) * factor).toFixed(4));
+        db.prepare('UPDATE grn SET exchange_rate_npr = ?, total_value_npr = ? WHERE id = ?').run(newRate, newVal, g.id);
+        recalculated.grnsUpdated += 1;
+      }
+    }
+
+    logAudit(
+      db,
+      actor.id,
+      actor.username,
+      existing ? 'UPDATE_DATE_FX_RATE' : 'CREATE_DATE_FX_RATE',
+      'SETTINGS',
+      id,
+      `Set FX rates for ${cleanDate}: USD=${payload.usdRate}, INR=${payload.inrRate}, EUR=${payload.eurRate}, GBP=${payload.gbpRate}, CNY=${payload.cnyRate}`
+    );
+
+    const saved = db.prepare('SELECT * FROM exchange_rate_history WHERE effective_date = ?').get(cleanDate);
+    return { record: saved, recalculated };
+  });
+}
+
+export function deleteExchangeRateHistory(effectiveDate: string, actor: AuthUser) {
+  return withTransaction((db) => {
+    const cleanDate = effectiveDate.slice(0, 10);
+    const total = db.prepare('SELECT COUNT(*) AS cnt FROM exchange_rate_history').get() as { cnt: number };
+    if (total.cnt <= 1) {
+      throw new ConflictError('Cannot delete the only remaining baseline exchange rate entry.');
+    }
+
+    const res = db.prepare('DELETE FROM exchange_rate_history WHERE effective_date = ?').run(cleanDate);
+    if (res.changes === 0) {
+      throw new NotFoundError(`No exchange rate entry found for ${cleanDate}`);
+    }
+
+    syncLatestLegacyExchangeRates(db, actor.id);
+    logAudit(db, actor.id, actor.username, 'DELETE_DATE_FX_RATE', 'SETTINGS', cleanDate, `Deleted FX rate entry for ${cleanDate}`);
+    return { effectiveDate: cleanDate, deleted: true };
+  });
+}
+
 export function updateExchangeRate(currencyCode: string, rateToNpr: number, actor: AuthUser) {
   return withTransaction((db) => {
+    const today = new Date().toISOString().slice(0, 10);
     db.prepare(
       `UPDATE exchange_rates SET rate_to_npr = ?, effective_date = ?, updated_by = ?, updated_at = datetime('now') WHERE currency_code = ?`
-    ).run(rateToNpr, new Date().toISOString().slice(0, 10), actor.id, currencyCode);
+    ).run(rateToNpr, today, actor.id, currencyCode);
+
+    // Mirror into date-wise history for today if currency belongs to tracked set
+    const colMap: Record<string, string> = {
+      USD: 'usd_rate',
+      INR: 'inr_rate',
+      EUR: 'eur_rate',
+      GBP: 'gbp_rate',
+      CNY: 'cny_rate',
+    };
+    const col = colMap[currencyCode.toUpperCase()];
+    if (col) {
+      const existingToday = db
+        .prepare('SELECT * FROM exchange_rate_history WHERE effective_date = ?')
+        .get(today) as ExchangeRateHistoryRow | undefined;
+      if (existingToday) {
+        db.prepare(
+          `UPDATE exchange_rate_history SET ${col} = ?, updated_by = ?, updated_by_name = ?, updated_at = datetime('now') WHERE effective_date = ?`
+        ).run(rateToNpr, actor.id, actor.username, today);
+      } else {
+        const latest = db
+          .prepare('SELECT * FROM exchange_rate_history ORDER BY effective_date DESC LIMIT 1')
+          .get() as ExchangeRateHistoryRow | undefined;
+        const vals = {
+          usd_rate: latest?.usd_rate ?? 135.5,
+          inr_rate: latest?.inr_rate ?? 1.6015,
+          eur_rate: latest?.eur_rate ?? 146.2,
+          gbp_rate: latest?.gbp_rate ?? 172.8,
+          cny_rate: latest?.cny_rate ?? 18.6,
+        };
+        (vals as Record<string, number>)[col] = rateToNpr;
+        db.prepare(
+          `INSERT INTO exchange_rate_history
+           (id, effective_date, usd_rate, inr_rate, eur_rate, gbp_rate, cny_rate, remarks, updated_by, updated_by_name)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          crypto.randomUUID(),
+          today,
+          vals.usd_rate,
+          vals.inr_rate,
+          vals.eur_rate,
+          vals.gbp_rate,
+          vals.cny_rate,
+          `Updated ${currencyCode.toUpperCase()} rate`,
+          actor.id,
+          actor.username
+        );
+      }
+    }
+
     logAudit(db, actor.id, actor.username, 'UPDATE_FX_RATE', 'SETTINGS', currencyCode, `Set ${currencyCode} -> NPR = ${rateToNpr}`);
     return { currencyCode, rateToNpr };
   });
@@ -575,3 +1142,4 @@ export function listAuditLogs() {
   const db = getDb();
   return db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200').all();
 }
+

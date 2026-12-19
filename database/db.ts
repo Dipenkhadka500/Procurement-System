@@ -1,13 +1,19 @@
 import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
 import { seedInitialData } from './seed/seedData.ts';
 
 let dbInstance: Database.Database | null = null;
 
 export function getDbPath(): string {
-  const configuredPath = process.env.DB_PATH || './database/data/dipen_erp.db';
-  return path.resolve(process.cwd(), configuredPath);
+  const configuredPath =
+    process.env.DB_PATH ||
+    (process.env.VERCEL ? '/tmp/dipen_erp.db' : './database/data/dipen_erp.db');
+  return path.isAbsolute(configuredPath)
+    ? configuredPath
+    : path.resolve(process.cwd(), configuredPath);
 }
 
 export function getDb(): Database.Database {
@@ -41,7 +47,15 @@ function ensureColumn(db: Database.Database, table: string, column: string, defi
 }
 
 function runMigrations(db: Database.Database): void {
-  const migrationPath = path.resolve(process.cwd(), 'database/migrations/001_init_schema.sql');
+  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidatePaths = [
+    path.resolve(process.cwd(), 'database/migrations/001_init_schema.sql'),
+    path.resolve(moduleDir, 'migrations/001_init_schema.sql'),
+  ];
+  const migrationPath = candidatePaths.find((p) => fs.existsSync(p));
+  if (!migrationPath) {
+    throw new Error('Could not locate database/migrations/001_init_schema.sql');
+  }
   const sql = fs.readFileSync(migrationPath, 'utf-8');
   db.exec(sql);
 
@@ -53,6 +67,42 @@ function runMigrations(db: Database.Database): void {
   ensureColumn(db, 'production_receipts', 'electricity_cost_per_unit', 'REAL NOT NULL DEFAULT 0');
   ensureColumn(db, 'production_receipts', 'transport_cost_per_unit', 'REAL NOT NULL DEFAULT 0');
   ensureColumn(db, 'production_receipts', 'overhead_cost_per_unit', 'REAL NOT NULL DEFAULT 0');
+  ensureColumn(db, 'bom', 'bom_type', "TEXT NOT NULL DEFAULT 'FG'");
+  ensureColumn(db, 'shipments', 'freight_quotation_id', 'TEXT');
+
+  // Freight Forwarder Quotations (after LC/TT Payment, before Import Shipments)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS freight_quotations (
+      id TEXT PRIMARY KEY,
+      quotation_number TEXT NOT NULL UNIQUE,
+      quotation_date TEXT NOT NULL,
+      etd_date TEXT,
+      payment_id TEXT NOT NULL REFERENCES payments(id),
+      po_id TEXT REFERENCES purchase_orders(id),
+      freight_forwarder_id TEXT NOT NULL REFERENCES freight_forwarders(id),
+      dealing_person_name TEXT NOT NULL,
+      contact_number TEXT NOT NULL,
+      origin_label TEXT DEFAULT 'Supplier Port to Kolkata',
+      container_info TEXT,
+      sea_freight_usd REAL NOT NULL DEFAULT 0,
+      lorry_freight_inr REAL NOT NULL DEFAULT 0,
+      usd_rate_npr REAL NOT NULL DEFAULT 1,
+      inr_rate_npr REAL NOT NULL DEFAULT 1,
+      sea_freight_npr REAL NOT NULL DEFAULT 0,
+      lorry_freight_npr REAL NOT NULL DEFAULT 0,
+      total_cost_npr REAL NOT NULL DEFAULT 0,
+      shipping_line TEXT,
+      free_time_days INTEGER NOT NULL DEFAULT 14,
+      remarks TEXT,
+      approval_status TEXT NOT NULL DEFAULT 'Pending' CHECK (approval_status IN ('Pending', 'Approved', 'Rejected')),
+      approved_by TEXT REFERENCES users(id),
+      approved_at TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_freight_quotations_payment ON freight_quotations(payment_id);
+  `);
 
   // Create FIFO cost layers table if missing (derived & synchronized with OPENING and GRN_RECEIPT)
   db.exec(`
@@ -148,6 +198,64 @@ function runMigrations(db: Database.Database): void {
       UPDATE inventory_transactions SET cost_basis = 'BILLING_RATE' WHERE txn_type = 'DISPATCH';
       UPDATE inventory_transactions SET cost_basis = 'ADJUSTMENT' WHERE txn_type = 'ADJUSTMENT';
     `);
+  }
+
+  // Date-wise Currency Exchange Rate History (Base: NPR)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS exchange_rate_history (
+      id TEXT PRIMARY KEY,
+      effective_date TEXT NOT NULL UNIQUE,
+      usd_rate REAL NOT NULL,
+      inr_rate REAL NOT NULL,
+      eur_rate REAL NOT NULL,
+      gbp_rate REAL NOT NULL,
+      cny_rate REAL NOT NULL,
+      remarks TEXT,
+      updated_by TEXT,
+      updated_by_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_fx_history_date ON exchange_rate_history(effective_date DESC);
+  `);
+
+  // Ensure GBP exists in legacy exchange_rates table as well
+  db.prepare(
+    `INSERT OR IGNORE INTO exchange_rates (id, currency_code, currency_name, rate_to_npr, effective_date)
+     VALUES (?, 'GBP', 'British Pound Sterling', 172.80, ?)`
+  ).run(crypto.randomUUID(), '2026-11-16');
+
+  // Seed baseline date-wise exchange rate row once from existing exchange_rates
+  const fxHistoryCount = db
+    .prepare('SELECT COUNT(*) AS cnt FROM exchange_rate_history')
+    .get() as { cnt: number };
+  if (fxHistoryCount.cnt === 0) {
+    const legacyRates = db
+      .prepare('SELECT currency_code, rate_to_npr, effective_date FROM exchange_rates')
+      .all() as Array<{ currency_code: string; rate_to_npr: number; effective_date: string }>;
+    const rateMap = new Map<string, number>();
+    let earliestDate = '';
+    for (const row of legacyRates) {
+      rateMap.set(row.currency_code.toUpperCase(), Number(row.rate_to_npr));
+      if (row.effective_date && (!earliestDate || row.effective_date < earliestDate)) {
+        earliestDate = row.effective_date.slice(0, 10);
+      }
+    }
+    const baselineDate = earliestDate || '2026-11-16';
+    db.prepare(
+      `INSERT INTO exchange_rate_history
+       (id, effective_date, usd_rate, inr_rate, eur_rate, gbp_rate, cny_rate, remarks, updated_by, updated_by_name)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'system')`
+    ).run(
+      crypto.randomUUID(),
+      baselineDate,
+      rateMap.get('USD') ?? 135.5,
+      rateMap.get('INR') ?? 1.6015,
+      rateMap.get('EUR') ?? 146.2,
+      rateMap.get('GBP') ?? 172.8,
+      rateMap.get('CNY') ?? 18.6,
+      'Initial baseline exchange rate'
+    );
   }
 }
 

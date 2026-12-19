@@ -5,7 +5,9 @@ import crypto from 'crypto';
 import { env } from './env.ts';
 import { BadRequestError } from '../exception/AppError.ts';
 
-const uploadRoot = path.resolve(process.cwd(), env.uploadDir);
+const uploadRoot = path.isAbsolute(env.uploadDir)
+  ? env.uploadDir
+  : path.resolve(process.cwd(), env.uploadDir);
 if (!fs.existsSync(uploadRoot)) {
   fs.mkdirSync(uploadRoot, { recursive: true });
 }

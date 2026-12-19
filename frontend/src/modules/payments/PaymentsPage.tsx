@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPatch, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -7,7 +7,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatCurrency, formatDate, todayIso } from '../../utils/formatters';
+import { exportVoucherToExcel, exportVoucherToPdf, formatCurrency, formatDate, todayIso } from '../../utils/formatters';
 
 interface PaymentRow {
   id: string;
@@ -124,6 +124,34 @@ export const PaymentsPage: React.FC = () => {
     }
   };
 
+  const exportSinglePayment = (p: PaymentRow, format: 'excel' | 'pdf') => {
+    const headers = [
+      { label: 'Payment Voucher #', value: p.payment_number },
+      { label: 'Direction', value: p.payment_direction },
+      { label: 'PO Reference', value: p.po_number || '—' },
+      { label: 'Party', value: p.supplier_name || p.customer_name || '—' },
+      { label: 'Bank', value: p.bank_name || 'Direct' },
+      { label: 'Payment Type', value: p.payment_type },
+      { label: 'LC Number', value: p.lc_number || '—' },
+      { label: 'Payment / Opening Date', value: formatDate(p.payment_date) },
+      { label: 'Maturity Date', value: formatDate(p.maturity_date) },
+      { label: 'Status', value: p.status },
+      { label: 'Remarks', value: p.remarks || '—' },
+    ];
+    const lineItems = [
+      {
+        instrument: p.payment_type,
+        lc_number: p.lc_number || '—',
+        currency: p.currency,
+        amount: p.amount,
+        amount_npr: p.amount_npr,
+      },
+    ];
+    const file = `payment_voucher_${p.payment_number.replace(/\//g, '-')}`;
+    if (format === 'excel') exportVoucherToExcel(`LC / TT Payment — ${p.payment_number}`, headers, lineItems, file);
+    else exportVoucherToPdf(`LC / TT Payment — ${p.payment_number}`, headers, lineItems, file);
+  };
+
   const columns: ColumnDef<PaymentRow>[] = [
     {
       key: 'number',
@@ -191,18 +219,37 @@ export const PaymentsPage: React.FC = () => {
       key: 'actions',
       header: 'Update Status',
       align: 'right',
-      render: (p) =>
-        hasPermission('PAYMENT_MANAGE') ? (
-          <select
-            value={p.status}
-            onChange={(e) => handleStatusChange(p, e.target.value as PaymentRow['status'])}
-            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+      render: (p) => (
+        <div className="inline-flex items-center gap-1.5">
+          {hasPermission('PAYMENT_MANAGE') && (
+            <select
+              value={p.status}
+              onChange={(e) => handleStatusChange(p, e.target.value as PaymentRow['status'])}
+              className="rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+            >
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Completed">Completed</option>
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={() => exportSinglePayment(p, 'excel')}
+            title="Export Payment Voucher Excel"
+            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
           >
-            <option value="Pending">Pending</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
-          </select>
-        ) : null,
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSinglePayment(p, 'pdf')}
+            title="Export Payment Voucher PDF"
+            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
     },
   ];
 

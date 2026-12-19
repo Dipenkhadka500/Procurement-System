@@ -5,7 +5,15 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Modal } from '../../components/ui/Modal';
-import { exportRowsToExcel, exportRowsToPdf, formatCurrency, formatDate, formatNumber } from '../../utils/formatters';
+import {
+  exportRowsToExcel,
+  exportRowsToPdf,
+  exportVoucherToExcel,
+  exportVoucherToPdf,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+} from '../../utils/formatters';
 
 interface BomLine {
   id: string;
@@ -21,6 +29,7 @@ interface BomLine {
 interface BomRecord {
   id: string;
   bom_code: string;
+  bom_type?: 'WIP' | 'FG';
   bom_name: string;
   finished_item_id: string;
   finished_item_code: string;
@@ -43,6 +52,8 @@ export const BomPage: React.FC = () => {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
+  const [bomType, setBomType] = useState<'WIP' | 'FG'>('FG');
+  const [nextBomVoucher, setNextBomVoucher] = useState('Routine-0001');
   const [bomName, setBomName] = useState('');
   const [finishedItemId, setFinishedItemId] = useState('');
   const [notes, setNotes] = useState('');
@@ -52,6 +63,21 @@ export const BomPage: React.FC = () => {
   const [outputs, setOutputs] = useState<Array<{ itemId: string; quantity: number; rate: number }>>([
     { itemId: '', quantity: 1000, rate: 0 },
   ]);
+
+  const fetchNextBomCode = useCallback(async (type: 'WIP' | 'FG') => {
+    try {
+      const res = await apiGet<{ code: string }>(`/next-code/${type === 'WIP' ? 'bom_wip' : 'bom_fg'}`);
+      if (res?.code) setNextBomVoucher(res.code);
+    } catch {
+      setNextBomVoucher(type === 'WIP' ? 'Routine-WIP-0001' : 'Routine-0001');
+    }
+  }, []);
+
+  const openNewBomModal = () => {
+    setBomType('FG');
+    fetchNextBomCode('FG');
+    setModalOpen(true);
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -104,14 +130,15 @@ export const BomPage: React.FC = () => {
       return;
     }
     try {
-      await apiPost('/bom', {
+      const res = await apiPost<{ bomCode: string }>('/bom', {
+        bomType,
         bomName,
         finishedItemId,
         notes,
         inputs: validIn,
         outputs: validOut,
       });
-      notifySuccess('BOM Created', bomName);
+      notifySuccess('BOM Created', `${res.data.bomCode} (${bomType}): ${bomName}`);
       setModalOpen(false);
       setBomName('');
       setNotes('');
@@ -119,6 +146,40 @@ export const BomPage: React.FC = () => {
     } catch (err) {
       notifyError('Failed to save BOM', err instanceof Error ? err.message : '');
     }
+  };
+
+  const exportSingleBom = (b: BomRecord, format: 'excel' | 'pdf') => {
+    const headers = [
+      { label: 'BOM Voucher No.', value: b.bom_code },
+      { label: 'BOM Type', value: b.bom_type || 'FG' },
+      { label: 'BOM Name', value: b.bom_name },
+      { label: 'Primary Output Item', value: `${b.finished_item_code} — ${b.finished_item_name}` },
+      { label: 'Total Input Cost', value: formatCurrency(b.total_input_cost) },
+      { label: 'Total Output Value', value: formatCurrency(b.total_output_value) },
+      { label: 'Created Date', value: formatDate(b.created_at) },
+      { label: 'Notes', value: b.notes || '—' },
+    ];
+    const lines = [
+      ...b.inputs.map((i) => ({
+        side: 'INPUT (ISSUE)',
+        item_code: i.item_code,
+        item_name: i.item_name,
+        qty: `${formatNumber(i.quantity)} ${i.unit_symbol}`,
+        rate: i.rate,
+        amount: i.amount,
+      })),
+      ...b.outputs.map((o) => ({
+        side: 'OUTPUT (RECEIPT)',
+        item_code: o.item_code,
+        item_name: o.item_name,
+        qty: `${formatNumber(o.quantity)} ${o.unit_symbol}`,
+        rate: o.rate,
+        amount: o.amount,
+      })),
+    ];
+    const file = `bom_${b.bom_code}`;
+    if (format === 'excel') exportVoucherToExcel(`Bill of Materials — ${b.bom_code}`, headers, lines, file);
+    else exportVoucherToPdf(`Bill of Materials — ${b.bom_code}`, headers, lines, file);
   };
 
   return (
@@ -130,7 +191,7 @@ export const BomPage: React.FC = () => {
           hasPermission('BOM_MANAGE') && (
             <button
               type="button"
-              onClick={() => setModalOpen(true)}
+              onClick={openNewBomModal}
               className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
             >
               <Plus className="h-4 w-4" />
@@ -203,14 +264,23 @@ export const BomPage: React.FC = () => {
             <div key={b.id} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5">
                 <div>
-                  <span className="font-mono text-xs font-semibold text-cyan-700">{b.bom_code}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-cyan-700">{b.bom_code}</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        b.bom_type === 'WIP' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {b.bom_type === 'WIP' ? 'WIP' : 'FG'}
+                    </span>
+                  </div>
                   <h3 className="text-base font-semibold text-slate-900">{b.bom_name}</h3>
                   <p className="text-xs text-slate-500">
-                    Primary Finished Product: {b.finished_item_code} — {b.finished_item_name}
+                    Primary Product: {b.finished_item_code} — {b.finished_item_name}
                     {b.notes ? ` · ${b.notes}` : ''}
                   </p>
                 </div>
-                <div className="flex items-center gap-6 text-right font-mono text-xs">
+                <div className="flex flex-wrap items-center gap-4 text-right font-mono text-xs">
                   <div>
                     <span className="block text-slate-500">Total Input Cost</span>
                     <span className="font-bold text-slate-900">{formatCurrency(b.total_input_cost)}</span>
@@ -218,6 +288,24 @@ export const BomPage: React.FC = () => {
                   <div>
                     <span className="block text-slate-500">Total Output Value</span>
                     <span className="font-bold text-emerald-700">{formatCurrency(b.total_output_value)}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => exportSingleBom(b, 'excel')}
+                      title="Export BOM Voucher Excel"
+                      className="rounded border border-slate-200 bg-white p-1.5 text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exportSingleBom(b, 'pdf')}
+                      title="Export BOM Voucher PDF"
+                      className="rounded border border-slate-200 bg-white p-1.5 text-red-700 hover:bg-red-50"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -296,6 +384,51 @@ export const BomPage: React.FC = () => {
         maxWidthClass="max-w-5xl"
       >
         <form onSubmit={handleSave} className="space-y-4">
+          {/* Step 1: Ask BOM Type (WIP vs FG) to assign Routine-WIP-XXXX vs Routine-XXXX */}
+          <div className="rounded-lg border border-cyan-200 bg-cyan-50/50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-slate-800">Step 1: Select BOM Voucher Type</p>
+                <p className="text-[11px] text-slate-600">
+                  Choose Work-in-Progress (WIP) or Finished Goods (FG) — voucher number generates automatically.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBomType('WIP');
+                    fetchNextBomCode('WIP');
+                  }}
+                  className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    bomType === 'WIP'
+                      ? 'border-amber-600 bg-amber-600 text-white'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  WIP (Routine-WIP-...)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBomType('FG');
+                    fetchNextBomCode('FG');
+                  }}
+                  className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    bomType === 'FG'
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  FG (Routine-...)
+                </button>
+                <span className="ml-2 rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-bold text-[#0B192C]">
+                  {nextBomVoucher}
+                </span>
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">Unique BOM Name</label>

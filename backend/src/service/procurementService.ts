@@ -47,7 +47,7 @@ export function createIndent(
 ) {
   return withTransaction((db) => {
     const id = crypto.randomUUID();
-    const indentNumber = nextDocNumber(db, 'indents', 'indent_number', 'IND');
+    const indentNumber = nextDocNumber(db, 'indents', 'indent_number', 'PI');
 
     db.prepare(
       `INSERT INTO indents (id, indent_number, indent_date, department_id, requester_id, required_delivery_date, priority, status, remarks, created_by, updated_by)
@@ -148,7 +148,11 @@ export function listQuotations(indentId?: string) {
   );
 
   return rows.map((q) => {
-    const rate = getExchangeRateToNpr(db, String(q.currency || 'NPR'));
+    const rate = getExchangeRateToNpr(
+      db,
+      String(q.currency || 'NPR'),
+      q.quotation_date ? String(q.quotation_date) : undefined
+    );
     return {
       ...q,
       exchange_rate_npr: rate,
@@ -405,7 +409,7 @@ export function createPurchaseOrder(
 
     const id = crypto.randomUUID();
     const poNumber = nextDocNumber(db, 'purchase_orders', 'po_number', 'PO');
-    const exchangeRate = getExchangeRateToNpr(db, payload.currency);
+    const exchangeRate = getExchangeRateToNpr(db, payload.currency, payload.poDate);
     const subtotal = Number(payload.items.reduce((acc, i) => acc + i.orderedQty * i.unitPrice, 0).toFixed(4));
     const totalAmount = Number((subtotal + payload.freightCharges + payload.otherCharges).toFixed(4));
     const totalAmountNpr = Number((totalAmount * exchangeRate).toFixed(4));
@@ -537,7 +541,7 @@ export function createPayment(
     const id = crypto.randomUUID();
     const prefix = payload.paymentDirection === 'CUSTOMER' ? 'REC' : 'PAY';
     const paymentNumber = nextDocNumber(db, 'payments', 'payment_number', prefix);
-    const rate = getExchangeRateToNpr(db, payload.currency);
+    const rate = getExchangeRateToNpr(db, payload.currency, payload.paymentDate);
     const amountNpr = Number((payload.amount * rate).toFixed(4));
 
     db.prepare(
@@ -587,6 +591,176 @@ export function updatePaymentStatus(
   });
 }
 
+// ======================== FREIGHT FORWARDER QUOTATIONS ========================
+
+export function listFreightQuotations(paymentId?: string) {
+  const db = getDb();
+  const baseQuery = `
+    SELECT fq.*,
+           p.payment_number, p.lc_number, p.payment_type, p.amount AS payment_amount, p.currency AS payment_currency,
+           po.po_number,
+           s.name AS supplier_name,
+           ff.code AS forwarder_code, ff.name AS forwarder_name,
+           ap.full_name AS approved_by_name
+    FROM freight_quotations fq
+    JOIN payments p ON p.id = fq.payment_id
+    LEFT JOIN purchase_orders po ON po.id = COALESCE(fq.po_id, p.po_id)
+    LEFT JOIN suppliers s ON s.id = COALESCE(p.supplier_id, po.supplier_id)
+    JOIN freight_forwarders ff ON ff.id = fq.freight_forwarder_id
+    LEFT JOIN users ap ON ap.id = fq.approved_by
+    ${paymentId ? 'WHERE fq.payment_id = ?' : ''}
+    ORDER BY fq.quotation_date DESC, fq.created_at DESC
+  `;
+
+  const rows = (paymentId ? db.prepare(baseQuery).all(paymentId) : db.prepare(baseQuery).all()) as Array<Record<string, unknown>>;
+
+  const attachStmt = db.prepare(
+    'SELECT id, file_name, mime_type, file_size, created_at FROM attachments WHERE entity_type = ? AND entity_id = ? ORDER BY created_at DESC'
+  );
+
+  return rows.map((row) => ({
+    ...row,
+    attachments: attachStmt.all('FREIGHT_QUOTATION', row.id),
+  }));
+}
+
+export function createFreightQuotation(
+  payload: {
+    quotationDate: string;
+    etdDate?: string;
+    paymentId: string;
+    freightForwarderId: string;
+    dealingPersonName: string;
+    contactNumber: string;
+    originLabel?: string;
+    containerInfo?: string;
+    seaFreightUsd: number;
+    lorryFreightInr: number;
+    shippingLine?: string;
+    freeTimeDays: number;
+    remarks?: string;
+  },
+  user: AuthUser
+) {
+  return withTransaction((db) => {
+    const payment = db
+      .prepare('SELECT id, po_id, lc_number, payment_number FROM payments WHERE id = ?')
+      .get(payload.paymentId) as { id: string; po_id: string | null; lc_number: string | null; payment_number: string } | undefined;
+    if (!payment) throw new NotFoundError('Linked LC/TT Payment record not found');
+
+    const forwarder = db
+      .prepare('SELECT id, code, name FROM freight_forwarders WHERE id = ?')
+      .get(payload.freightForwarderId) as { id: string; code: string; name: string } | undefined;
+    if (!forwarder) throw new NotFoundError('Selected Freight Forwarder not found');
+
+    const id = crypto.randomUUID();
+    // Exact voucher format requested by user: Frieght-83/84-0001
+    const quotationNumber = nextDocNumber(db, 'freight_quotations', 'quotation_number', 'Frieght');
+
+    const usdRate = getExchangeRateToNpr(db, 'USD', payload.quotationDate);
+    const inrRate = getExchangeRateToNpr(db, 'INR', payload.quotationDate);
+    const seaFreightNpr = Number((payload.seaFreightUsd * usdRate).toFixed(2));
+    const lorryFreightNpr = Number((payload.lorryFreightInr * inrRate).toFixed(2));
+    const totalCostNpr = Number((seaFreightNpr + lorryFreightNpr).toFixed(2));
+
+    db.prepare(
+      `INSERT INTO freight_quotations
+       (id, quotation_number, quotation_date, etd_date, payment_id, po_id, freight_forwarder_id, dealing_person_name, contact_number, origin_label, container_info, sea_freight_usd, lorry_freight_inr, usd_rate_npr, inr_rate_npr, sea_freight_npr, lorry_freight_npr, total_cost_npr, shipping_line, free_time_days, remarks, approval_status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)`
+    ).run(
+      id,
+      quotationNumber,
+      payload.quotationDate,
+      payload.etdDate || null,
+      payload.paymentId,
+      payment.po_id || null,
+      payload.freightForwarderId,
+      payload.dealingPersonName,
+      payload.contactNumber,
+      payload.originLabel?.trim() || 'Supplier Port to Kolkata',
+      payload.containerInfo?.trim() || null,
+      payload.seaFreightUsd,
+      payload.lorryFreightInr,
+      usdRate,
+      inrRate,
+      seaFreightNpr,
+      lorryFreightNpr,
+      totalCostNpr,
+      payload.shippingLine?.trim() || null,
+      payload.freeTimeDays,
+      payload.remarks?.trim() || null,
+      user.id
+    );
+
+    logAudit(
+      db,
+      user.id,
+      user.username,
+      'CREATE_FREIGHT_QUOTATION',
+      'PROCUREMENT',
+      id,
+      `Created freight quote ${quotationNumber} for ${forwarder.name} (Total NPR ${totalCostNpr})`
+    );
+    return { id, quotationNumber, totalCostNpr, usdRate, inrRate };
+  });
+}
+
+export function decideFreightQuotation(
+  id: string,
+  action: 'APPROVED' | 'REJECTED',
+  remarks: string | undefined,
+  user: AuthUser
+) {
+  return withTransaction((db) => {
+    const fq = db
+      .prepare('SELECT id, quotation_number, approval_status FROM freight_quotations WHERE id = ?')
+      .get(id) as { id: string; quotation_number: string; approval_status: string } | undefined;
+    if (!fq) throw new NotFoundError('Freight quotation not found');
+
+    const nextStatus = action === 'APPROVED' ? 'Approved' : 'Rejected';
+    db.prepare(
+      `UPDATE freight_quotations
+       SET approval_status = ?, approved_by = ?, approved_at = datetime('now'),
+           remarks = COALESCE(?, remarks), updated_at = datetime('now')
+       WHERE id = ?`
+    ).run(nextStatus, user.id, remarks || null, id);
+
+    db.prepare(
+      'INSERT INTO approvals (id, entity_type, entity_id, action, remarks, acted_by) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(crypto.randomUUID(), 'FREIGHT_QUOTATION', id, action, remarks || null, user.id);
+
+    logAudit(db, user.id, user.username, `FREIGHT_QUOTATION_${action}`, 'PROCUREMENT', id, `${nextStatus} freight quotation ${fq.quotation_number}`);
+    return { id, approvalStatus: nextStatus };
+  });
+}
+
+export function attachDocumentToFreightQuotation(
+  quotationId: string,
+  file: { originalname: string; filename: string; mimetype: string; size: number },
+  replaceExisting: boolean,
+  user: AuthUser
+) {
+  return withTransaction((db) => {
+    const fq = db
+      .prepare('SELECT id, quotation_number FROM freight_quotations WHERE id = ?')
+      .get(quotationId) as { id: string; quotation_number: string } | undefined;
+    if (!fq) throw new NotFoundError('Freight quotation not found');
+
+    if (replaceExisting) {
+      db.prepare('DELETE FROM attachments WHERE entity_type = ? AND entity_id = ?').run('FREIGHT_QUOTATION', quotationId);
+    }
+
+    const id = crypto.randomUUID();
+    db.prepare(
+      `INSERT INTO attachments (id, entity_type, entity_id, file_name, stored_name, mime_type, file_size, uploaded_by)
+       VALUES (?, 'FREIGHT_QUOTATION', ?, ?, ?, ?, ?, ?)`
+    ).run(id, quotationId, file.originalname, file.filename, file.mimetype, file.size, user.id);
+
+    logAudit(db, user.id, user.username, 'UPLOAD_FREIGHT_DOC', 'PROCUREMENT', quotationId, `Uploaded ${file.originalname} to ${fq.quotation_number}`);
+    return { id, fileName: file.originalname };
+  });
+}
+
 // ======================== IMPORT SHIPMENTS ========================
 
 export function listShipments() {
@@ -596,11 +770,13 @@ export function listShipments() {
       `SELECT sh.*, po.po_number, po.total_amount_npr AS po_value_npr,
               s.name AS supplier_name, s.country AS supplier_country,
               ff.name AS forwarder_name,
+              fq.quotation_number AS freight_quotation_number,
               (po.total_amount_npr + sh.approx_freight_npr + sh.customs_duty_npr + sh.other_landing_cost_npr) AS landed_cost_npr
        FROM shipments sh
        JOIN purchase_orders po ON po.id = sh.po_id
        JOIN suppliers s ON s.id = sh.supplier_id
        JOIN freight_forwarders ff ON ff.id = sh.freight_forwarder_id
+       LEFT JOIN freight_quotations fq ON fq.id = sh.freight_quotation_id
        ORDER BY sh.etd DESC, sh.created_at DESC`
     )
     .all();
@@ -610,6 +786,7 @@ export function createShipment(
   payload: {
     poId: string;
     freightForwarderId: string;
+    freightQuotationId?: string;
     originRegion: 'India' | 'Third Country';
     shippingLine: string;
     pol: string;
@@ -641,14 +818,15 @@ export function createShipment(
 
     db.prepare(
       `INSERT INTO shipments
-       (id, shipment_number, po_id, supplier_id, freight_forwarder_id, origin_region, shipping_line, pol, pod, container_number, bl_awb_number, etd, eta, actual_departure_date, actual_arrival_date, customs_clearance_status, customs_clearance_date, approx_freight_npr, customs_duty_npr, other_landing_cost_npr, shipment_status, remarks, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, shipment_number, po_id, supplier_id, freight_forwarder_id, freight_quotation_id, origin_region, shipping_line, pol, pod, container_number, bl_awb_number, etd, eta, actual_departure_date, actual_arrival_date, customs_clearance_status, customs_clearance_date, approx_freight_npr, customs_duty_npr, other_landing_cost_npr, shipment_status, remarks, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       shipmentNumber,
       payload.poId,
       po.supplier_id,
       payload.freightForwarderId,
+      payload.freightQuotationId || null,
       payload.originRegion,
       payload.shippingLine,
       payload.pol,

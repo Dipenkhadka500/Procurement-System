@@ -70,10 +70,17 @@ export const SuppliersPage: React.FC = () => {
     loadSuppliers();
   }, [loadSuppliers]);
 
-  const openNew = () => {
+  const openNew = async () => {
+    let nextCode = '';
+    try {
+      const res = await apiGet<{ code: string }>('/next-code/supplier');
+      nextCode = res?.code || '';
+    } catch {
+      // backend auto-generates
+    }
     setForm({
       id: '',
-      supplierCode: '',
+      supplierCode: nextCode,
       name: '',
       panNumber: '',
       gstNumber: '',
@@ -272,14 +279,13 @@ export const SuppliersPage: React.FC = () => {
       >
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Supplier Code</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Supplier Code (Auto)</label>
             <input
               type="text"
-              required
               value={form.supplierCode}
               onChange={(e) => setForm({ ...form, supplierCode: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              placeholder="SUP-IND-02"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold"
+              placeholder="SUP-0001"
             />
           </div>
           <div>

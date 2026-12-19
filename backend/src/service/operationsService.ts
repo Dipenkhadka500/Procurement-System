@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { getDb, withTransaction } from '../../../database/db.ts';
 import { BadRequestError, ConflictError, NotFoundError } from '../exception/AppError.ts';
-import { getExchangeRateToNpr, logAudit, nextDocNumber } from '../util/sequence.ts';
+import { getExchangeRateToNpr, logAudit, nextBomCode, nextDocNumber } from '../util/sequence.ts';
 import { postInventoryMovement } from './inventoryService.ts';
 import type { AuthUser } from '../security/auth.ts';
 
@@ -40,6 +40,7 @@ export function listBoms() {
 
 export function createBom(
   payload: {
+    bomType?: 'WIP' | 'FG';
     bomName: string;
     finishedItemId: string;
     notes?: string;
@@ -54,17 +55,19 @@ export function createBom(
     }
 
     const id = crypto.randomUUID();
-    const bomCode = nextDocNumber(db, 'bom', 'bom_code', 'BOM');
+    const bomType = payload.bomType === 'WIP' ? 'WIP' : 'FG';
+    const bomCode = nextBomCode(db, bomType);
     const totalInputCost = Number(payload.inputs.reduce((a, b) => a + b.quantity * b.rate, 0).toFixed(4));
     const totalOutputValue = Number(payload.outputs.reduce((a, b) => a + b.quantity * b.rate, 0).toFixed(4));
     const primaryOutQty = payload.outputs[0].quantity;
 
     db.prepare(
-      `INSERT INTO bom (id, bom_code, bom_name, finished_item_id, output_quantity, total_input_cost, total_output_value, notes, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO bom (id, bom_code, bom_type, bom_name, finished_item_id, output_quantity, total_input_cost, total_output_value, notes, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       bomCode,
+      bomType,
       payload.bomName,
       payload.finishedItemId,
       primaryOutQty,
@@ -85,8 +88,8 @@ export function createBom(
       insertItem.run(crypto.randomUUID(), id, 'OUTPUT', out.itemId, out.quantity, out.rate, Number((out.quantity * out.rate).toFixed(4)));
     }
 
-    logAudit(db, user.id, user.username, 'CREATE_BOM', 'PRODUCTION', id, `Created BOM ${bomCode}: ${payload.bomName}`);
-    return { id, bomCode, totalInputCost, totalOutputValue };
+    logAudit(db, user.id, user.username, 'CREATE_BOM', 'PRODUCTION', id, `Created ${bomType} BOM ${bomCode}: ${payload.bomName}`);
+    return { id, bomCode, bomType, totalInputCost, totalOutputValue };
   });
 }
 
@@ -210,7 +213,7 @@ export function issueProductionMaterials(
     let totalWastage = 0;
 
     for (const item of payload.items) {
-      const issueNo = nextDocNumber(db, 'production_issues', 'issue_number', 'PIS');
+      const issueNo = nextDocNumber(db, 'production_issues', 'issue_number', 'PIP');
       const issueId = crypto.randomUUID();
 
       // Deduct consumed raw/packing material stock atomically using FIFO from OPENING + GRN_RECEIPT
@@ -309,7 +312,7 @@ export function completeProductionReceipt(
     const unitCost = Number((materialCostPerUnit + overheadCostPerUnit).toFixed(4));
     const totalCost = Number((unitCost * payload.producedQty).toFixed(4));
     const efficiency = order.planned_qty > 0 ? Number(((payload.producedQty / order.planned_qty) * 100).toFixed(2)) : 100;
-    const receiptNo = nextDocNumber(db, 'production_receipts', 'receipt_number', 'PRC');
+    const receiptNo = nextDocNumber(db, 'production_receipts', 'receipt_number', 'PRP');
     const batchNo = payload.batchNumber || order.batch_number;
     const overheadDetails = `Mat/u: ${materialCostPerUnit.toFixed(2)}, Pack/u: ${packingCostPerUnit.toFixed(2)}, Elec/u: ${electricityCostPerUnit.toFixed(2)}, Trans/u: ${transportCostPerUnit.toFixed(2)}`;
 
@@ -444,7 +447,7 @@ export function createAndPostGrn(
 
     const grnId = crypto.randomUUID();
     const grnNumber = nextDocNumber(db, 'grn', 'grn_number', 'GRN');
-    const rateNpr = po.exchange_rate_npr || getExchangeRateToNpr(db, po.currency);
+    const rateNpr = po.exchange_rate_npr || getExchangeRateToNpr(db, po.currency, payload.grnDate);
     let totalValueNpr = 0;
 
     // Calculate landed cost multiplier from linked PO charges + Shipment freight/customs/landing charges

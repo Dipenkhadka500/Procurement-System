@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPatch, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -8,7 +8,13 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatCurrency, formatDate, todayIso } from '../../utils/formatters';
+import {
+  exportVoucherToExcel,
+  exportVoucherToPdf,
+  formatCurrency,
+  formatDate,
+  todayIso,
+} from '../../utils/formatters';
 
 interface ShipmentRow {
   id: string;
@@ -18,6 +24,7 @@ interface ShipmentRow {
   po_value_npr: number;
   supplier_name: string;
   forwarder_name: string;
+  freight_quotation_number?: string;
   origin_region: 'India' | 'Third Country';
   shipping_line: string;
   pol: string;
@@ -42,6 +49,18 @@ interface PoOption {
   supplier_name: string;
 }
 
+interface FreightQuoteOption {
+  id: string;
+  quotation_number: string;
+  po_id?: string;
+  freight_forwarder_id: string;
+  forwarder_name: string;
+  shipping_line?: string;
+  etd_date?: string;
+  total_cost_npr: number;
+  approval_status: string;
+}
+
 export const ShipmentsPage: React.FC = () => {
   const { master, hasPermission } = useAuth();
   const { notifySuccess, notifyError } = useNotification();
@@ -49,11 +68,13 @@ export const ShipmentsPage: React.FC = () => {
 
   const [rows, setRows] = useState<ShipmentRow[]>([]);
   const [pos, setPos] = useState<PoOption[]>([]);
+  const [approvedQuotes, setApprovedQuotes] = useState<FreightQuoteOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
 
   const [form, setForm] = useState({
     poId: '',
+    freightQuotationId: '',
     freightForwarderId: '',
     originRegion: 'India' as 'India' | 'Third Country',
     shippingLine: '',
@@ -74,12 +95,14 @@ export const ShipmentsPage: React.FC = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [sData, pData] = await Promise.all([
+      const [sData, pData, fqData] = await Promise.all([
         apiGet<ShipmentRow[]>('/shipments'),
         apiGet<PoOption[]>('/purchase-orders'),
+        apiGet<FreightQuoteOption[]>('/freight-quotations').catch(() => [] as FreightQuoteOption[]),
       ]);
       setRows(sData);
       setPos(pData);
+      setApprovedQuotes(fqData.filter((q) => q.approval_status === 'Approved'));
     } catch (err) {
       notifyError('Failed to load shipments', err instanceof Error ? err.message : '');
     } finally {
@@ -94,13 +117,43 @@ export const ShipmentsPage: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiPost('/shipments', form);
-      notifySuccess('Shipment Registered', 'Import logistics & landed cost tracking started');
+      const res = await apiPost<{ shipmentNumber: string }>('/shipments', {
+        ...form,
+        freightQuotationId: form.freightQuotationId || undefined,
+      });
+      notifySuccess('Shipment Registered', `Voucher ${res.data.shipmentNumber} created`);
       setModalOpen(false);
       loadData();
     } catch (err) {
       notifyError('Save failed', err instanceof Error ? err.message : '');
     }
+  };
+
+  const exportSingleShipment = (s: ShipmentRow, format: 'excel' | 'pdf') => {
+    const headers = [
+      { label: 'Shipment Voucher #', value: s.shipment_number },
+      { label: 'PO Reference', value: s.po_number },
+      { label: 'Freight Quote Ref', value: s.freight_quotation_number || '—' },
+      { label: 'Supplier', value: s.supplier_name },
+      { label: 'Freight Forwarder', value: s.forwarder_name },
+      { label: 'Origin Region', value: s.origin_region },
+      { label: 'Shipping Line', value: s.shipping_line },
+      { label: 'Route', value: `${s.pol} → ${s.pod}` },
+      { label: 'BL / AWB No.', value: s.bl_awb_number },
+      { label: 'Container No.', value: s.container_number || '—' },
+      { label: 'ETD / ETA', value: `${formatDate(s.etd)} / ${formatDate(s.eta)}` },
+      { label: 'Customs / Status', value: `${s.customs_clearance_status} / ${s.shipment_status}` },
+    ];
+    const lines = [
+      { component: 'PO Material Value', amount_npr: s.po_value_npr },
+      { component: 'Freight Charges', amount_npr: s.approx_freight_npr },
+      { component: 'Customs Duty', amount_npr: s.customs_duty_npr },
+      { component: 'Other Landing Costs', amount_npr: s.other_landing_cost_npr },
+      { component: 'TOTAL LANDED COST', amount_npr: s.landed_cost_npr },
+    ];
+    const file = `shipment_voucher_${s.shipment_number.replace(/\//g, '-')}`;
+    if (format === 'excel') exportVoucherToExcel(`Import Shipment — ${s.shipment_number}`, headers, lines, file);
+    else exportVoucherToPdf(`Import Shipment — ${s.shipment_number}`, headers, lines, file);
   };
 
   const handleUpdate = async (
@@ -227,6 +280,31 @@ export const ShipmentsPage: React.FC = () => {
           <StatusBadge status={s.shipment_status} />
         ),
     },
+    {
+      key: 'voucher',
+      header: 'Voucher',
+      align: 'right',
+      render: (s) => (
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => exportSingleShipment(s, 'excel')}
+            title="Export Shipment Voucher Excel"
+            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSingleShipment(s, 'pdf')}
+            title="Export Shipment Voucher PDF"
+            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -282,6 +360,41 @@ export const ShipmentsPage: React.FC = () => {
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Register Import Shipment">
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
+          {approvedQuotes.length > 0 && (
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-cyan-800">
+                Link Approved Freight Forwarder Quotation (Optional Auto-Fill)
+              </label>
+              <select
+                value={form.freightQuotationId}
+                onChange={(e) => {
+                  const fq = approvedQuotes.find((q) => q.id === e.target.value);
+                  if (fq) {
+                    setForm((prev) => ({
+                      ...prev,
+                      freightQuotationId: fq.id,
+                      poId: fq.po_id || prev.poId,
+                      freightForwarderId: fq.freight_forwarder_id,
+                      shippingLine: fq.shipping_line || prev.shippingLine,
+                      etd: fq.etd_date || prev.etd,
+                      approxFreightNpr: fq.total_cost_npr,
+                      originRegion: 'Third Country',
+                    }));
+                  } else {
+                    setForm((prev) => ({ ...prev, freightQuotationId: '' }));
+                  }
+                }}
+                className="w-full rounded-lg border border-cyan-300 bg-cyan-50/40 px-3 py-2 text-sm"
+              >
+                <option value="">Select approved freight quotation...</option>
+                {approvedQuotes.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {q.quotation_number} — {q.forwarder_name} ({formatCurrency(q.total_cost_npr)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">Purchase Order</label>
             <select required value={form.poId} onChange={(e) => setForm({ ...form, poId: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">

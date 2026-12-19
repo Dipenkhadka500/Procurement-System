@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Check, X, Trash2 } from 'lucide-react';
+import { Plus, Check, X, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -7,7 +7,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatDate, formatNumber, todayIso } from '../../utils/formatters';
+import { exportVoucherToExcel, exportVoucherToPdf, formatDate, formatNumber, todayIso } from '../../utils/formatters';
 
 interface IndentRow {
   id: string;
@@ -110,6 +110,29 @@ export const IndentsPage: React.FC = () => {
     }
   };
 
+  const exportSingleIndent = (r: IndentRow, format: 'excel' | 'pdf') => {
+    const headers = [
+      { label: 'Indent Voucher #', value: r.indent_number },
+      { label: 'Indent Date', value: formatDate(r.indent_date) },
+      { label: 'Department', value: r.department_name },
+      { label: 'Requester', value: r.requester_name },
+      { label: 'Required Delivery', value: formatDate(r.required_delivery_date) },
+      { label: 'Priority', value: r.priority },
+      { label: 'Status', value: r.status },
+      { label: 'Remarks', value: r.remarks || '—' },
+    ];
+    const lineItems = r.items.map((it) => ({
+      item_code: it.item_code,
+      item_name: it.item_name,
+      qty: it.required_qty,
+      unit: it.unit_symbol,
+      specification: it.specification || '',
+    }));
+    const file = `indent_voucher_${r.indent_number.replace(/\//g, '-')}`;
+    if (format === 'excel') exportVoucherToExcel(`Purchase Indent — ${r.indent_number}`, headers, lineItems, file);
+    else exportVoucherToPdf(`Purchase Indent — ${r.indent_number}`, headers, lineItems, file);
+  };
+
   const columns: ColumnDef<IndentRow>[] = [
     {
       key: 'indent_number',
@@ -174,27 +197,44 @@ export const IndentsPage: React.FC = () => {
       key: 'actions',
       header: 'Workflow',
       align: 'right',
-      render: (r) =>
-        r.status === 'Pending' && hasPermission('INDENT_APPROVE') ? (
-          <div className="inline-flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleDecision(r, 'APPROVED')}
-              className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
-            >
-              <Check className="h-3.5 w-3.5" /> Approve
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDecision(r, 'REJECTED')}
-              className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
-            >
-              <X className="h-3.5 w-3.5" /> Reject
-            </button>
-          </div>
-        ) : (
-          <span className="text-xs text-slate-400">—</span>
-        ),
+      render: (r) => (
+        <div className="inline-flex items-center gap-1">
+          {r.status === 'Pending' && hasPermission('INDENT_APPROVE') && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleDecision(r, 'APPROVED')}
+                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+              >
+                <Check className="h-3.5 w-3.5" /> Approve
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDecision(r, 'REJECTED')}
+                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+              >
+                <X className="h-3.5 w-3.5" /> Reject
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => exportSingleIndent(r, 'excel')}
+            title="Export Indent Voucher Excel"
+            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSingleIndent(r, 'pdf')}
+            title="Export Indent Voucher PDF"
+            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
     },
   ];
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, Upload, Eye, Check, X, ShoppingCart, Scale, Trash2 } from 'lucide-react';
+import { Plus, Upload, Eye, Check, X, ShoppingCart, Scale, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiClient, apiGet, apiPost, getStoredToken } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -7,7 +7,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
+import { exportVoucherToExcel, exportVoucherToPdf, formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
 
 interface QuotationRow {
   id: string;
@@ -197,6 +197,32 @@ export const QuotationsPage: React.FC = () => {
     return rows.filter((r) => r.indent_id === compareIndentId).sort((a, b) => a.total_amount_npr - b.total_amount_npr);
   }, [rows, compareIndentId]);
 
+  const exportSingleQuote = (q: QuotationRow, format: 'excel' | 'pdf') => {
+    const headers = [
+      { label: 'Quotation Voucher #', value: q.quotation_number },
+      { label: 'Indent Reference', value: q.indent_number },
+      { label: 'Quotation Date', value: formatDate(q.quotation_date) },
+      { label: 'Validity Date', value: formatDate(q.validity_date) },
+      { label: 'Supplier', value: `${q.supplier_name} (${q.supplier_country})` },
+      { label: 'Currency / Incoterms', value: `${q.currency} / ${q.incoterms}` },
+      { label: 'Total (Original)', value: formatCurrency(q.total_amount, q.currency) },
+      { label: 'Total (NPR)', value: formatCurrency(q.total_amount_npr) },
+      { label: 'Status', value: q.status },
+      { label: 'MD Remarks', value: q.md_remarks || '—' },
+    ];
+    const lineItems = q.items.map((it) => ({
+      item_code: it.item_code,
+      item_name: it.item_name,
+      qty: it.quantity,
+      unit: it.unit_symbol,
+      unit_price: it.unit_price,
+      line_total: it.line_total,
+    }));
+    const file = `quotation_voucher_${q.quotation_number.replace(/\//g, '-')}`;
+    if (format === 'excel') exportVoucherToExcel(`Quotation / PI — ${q.quotation_number}`, headers, lineItems, file);
+    else exportVoucherToPdf(`Quotation / PI — ${q.quotation_number}`, headers, lineItems, file);
+  };
+
   const columns: ColumnDef<QuotationRow>[] = [
     {
       key: 'number',
@@ -327,6 +353,22 @@ export const QuotationsPage: React.FC = () => {
               <ShoppingCart className="h-3.5 w-3.5 text-cyan-400" /> Generate PO
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => exportSingleQuote(q, 'excel')}
+            title="Export Quotation Voucher Excel"
+            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSingleQuote(q, 'pdf')}
+            title="Export Quotation Voucher PDF"
+            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
         </div>
       ),
     },

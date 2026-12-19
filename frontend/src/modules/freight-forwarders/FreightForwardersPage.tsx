@@ -120,8 +120,15 @@ export const FreightForwardersPage: React.FC = () => {
           hasPermission('SUPPLIER_MANAGE', 'SHIPMENT_MANAGE') && (
             <button
               type="button"
-              onClick={() => {
-                setForm({ id: '', code: '', name: '', address: '', contactPerson: '', phone: '', email: '' });
+              onClick={async () => {
+                let nextCode = '';
+                try {
+                  const res = await apiGet<{ code: string }>('/next-code/freight_forwarder');
+                  nextCode = res?.code || '';
+                } catch {
+                  // backend auto-generates
+                }
+                setForm({ id: '', code: nextCode, name: '', address: '', contactPerson: '', phone: '', email: '' });
                 setModalOpen(true);
               }}
               className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
@@ -158,8 +165,8 @@ export const FreightForwardersPage: React.FC = () => {
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={form.id ? 'Edit Freight Forwarder' : 'New Freight Forwarder'}>
         <form onSubmit={handleSave} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Code</label>
-            <input type="text" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Code (Auto)</label>
+            <input type="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold" placeholder="FF-0001" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">Forwarder Name</label>

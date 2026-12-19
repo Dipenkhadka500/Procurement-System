@@ -23,6 +23,7 @@ import {
   Menu,
   X,
   Clock,
+  Scale,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -52,6 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/quotations', label: 'Quotations & PI', icon: FileCheck2, perms: ['QUOTATION_MANAGE', 'QUOTATION_MD_APPROVE'] },
       { to: '/purchase-orders', label: 'Purchase Orders', icon: FileSpreadsheet, perms: ['PO_MANAGE', 'PO_APPROVE', 'GRN_POST'] },
       { to: '/payments', label: 'LC / TT Payments', icon: CreditCard, perms: ['PAYMENT_MANAGE', 'PO_MANAGE'] },
+      { to: '/freight-quotations', label: 'Freight Quotations', icon: Scale, perms: ['SHIPMENT_MANAGE', 'PAYMENT_MANAGE', 'PO_MANAGE'] },
       { to: '/shipments', label: 'Import Shipments', icon: Anchor, perms: ['SHIPMENT_MANAGE', 'PO_MANAGE'] },
       { to: '/tenders', label: 'Tender Management', icon: Award, perms: ['TENDER_MANAGE'] },
       { to: '/tender-tracking', label: 'Tender Tracking', icon: CheckSquare, perms: ['TENDER_MANAGE'] },

@@ -111,10 +111,17 @@ export const ItemsPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const openNewItem = () => {
+  const openNewItem = async () => {
+    let nextCode = '';
+    try {
+      const res = await apiGet<{ code: string }>('/next-code/item');
+      nextCode = res?.code || '';
+    } catch {
+      // backend auto-generates if empty
+    }
     setForm({
       id: '',
-      itemCode: '',
+      itemCode: nextCode,
       itemName: '',
       categoryId: master?.categories[0]?.id || '',
       unitId: master?.units[0]?.id || '',
@@ -153,8 +160,15 @@ export const ItemsPage: React.FC = () => {
     setItemModal(true);
   };
 
-  const openNewWarehouse = () => {
-    setWhForm({ id: '', code: '', name: '', location: '', managerName: '' });
+  const openNewWarehouse = async () => {
+    let nextCode = '';
+    try {
+      const res = await apiGet<{ code: string }>('/next-code/warehouse');
+      nextCode = res?.code || '';
+    } catch {
+      // backend auto-generates if empty
+    }
+    setWhForm({ id: '', code: nextCode, name: '', location: '', managerName: '' });
     setWhModal(true);
   };
 
@@ -680,14 +694,13 @@ export const ItemsPage: React.FC = () => {
       >
         <form onSubmit={handleSaveItem} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Item Code</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Item Code (Auto)</label>
             <input
               type="text"
-              required
               value={form.itemCode}
               onChange={(e) => setForm({ ...form, itemCode: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              placeholder="RM-1004"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold"
+              placeholder="ITM-0001"
             />
           </div>
           <div>
@@ -955,14 +968,13 @@ export const ItemsPage: React.FC = () => {
         <form onSubmit={handleSaveWarehouse} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Warehouse Code</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Warehouse Code (Auto)</label>
               <input
                 type="text"
-                required
                 value={whForm.code}
                 onChange={(e) => setWhForm({ ...whForm, code: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                placeholder="WH-RM-02"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold"
+                placeholder="WH-0001"
               />
             </div>
             <div>

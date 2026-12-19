@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Eye, Check, X, Trash2 } from 'lucide-react';
+import { Plus, Eye, Check, X, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -8,7 +8,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
+import { exportVoucherToExcel, exportVoucherToPdf, formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
 
 interface PoRow {
   id: string;
@@ -141,6 +141,34 @@ export const PurchaseOrdersPage: React.FC = () => {
     }
   };
 
+  const exportSinglePo = (p: PoRow, format: 'excel' | 'pdf') => {
+    const headers = [
+      { label: 'PO Voucher #', value: p.po_number },
+      { label: 'PO Date', value: formatDate(p.po_date) },
+      { label: 'Expected Delivery', value: formatDate(p.expected_delivery_date) },
+      { label: 'Quotation Ref', value: p.quotation_number || 'Direct PO' },
+      { label: 'Supplier', value: `${p.supplier_name} (${p.supplier_country})` },
+      { label: 'Currency / Incoterms', value: `${p.currency} / ${p.incoterms}` },
+      { label: 'Delivery Terms', value: p.delivery_terms },
+      { label: 'Payment Terms', value: p.payment_terms },
+      { label: 'Total (Original)', value: formatCurrency(p.total_amount, p.currency) },
+      { label: 'Total (NPR)', value: formatCurrency(p.total_amount_npr) },
+      { label: 'Status', value: p.status },
+    ];
+    const lineItems = p.items.map((it) => ({
+      item_code: it.item_code,
+      item_name: it.item_name,
+      ordered_qty: it.ordered_qty,
+      received_qty: it.received_qty,
+      unit: it.unit_symbol,
+      unit_price: it.unit_price,
+      line_total: it.line_total,
+    }));
+    const file = `po_voucher_${p.po_number.replace(/\//g, '-')}`;
+    if (format === 'excel') exportVoucherToExcel(`Purchase Order — ${p.po_number}`, headers, lineItems, file);
+    else exportVoucherToPdf(`Purchase Order — ${p.po_number}`, headers, lineItems, file);
+  };
+
   const columns: ColumnDef<PoRow>[] = [
     {
       key: 'po_number',
@@ -210,9 +238,25 @@ export const PurchaseOrdersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => openDetail(p.id)}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Eye className="h-3.5 w-3.5 text-cyan-600" /> View
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSinglePo(p, 'excel')}
+            title="Export PO Voucher Excel"
+            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSinglePo(p, 'pdf')}
+            title="Export PO Voucher PDF"
+            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
           </button>
           {p.status === 'Pending Approval' && hasPermission('PO_APPROVE') && (
             <>
@@ -440,6 +484,22 @@ export const PurchaseOrdersPage: React.FC = () => {
       >
         {detail && (
           <div className="space-y-5 text-xs">
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => exportSinglePo(detail, 'excel')}
+                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => exportSinglePo(detail, 'pdf')}
+                className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+              >
+                <FileText className="h-3.5 w-3.5" /> Export PDF
+              </button>
+            </div>
             <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-3">
               <div>
                 <span className="block text-slate-500">PO Date / Expected</span>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, SlidersHorizontal, ArrowUpRight } from 'lucide-react';
+import { AlertTriangle, SlidersHorizontal, ArrowUpRight, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -8,7 +8,14 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
-import { formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
+import {
+  exportVoucherToExcel,
+  exportVoucherToPdf,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  todayIso,
+} from '../../utils/formatters';
 
 interface BalanceRow {
   id: string;
@@ -101,6 +108,18 @@ export const InventoryLedgerPage: React.FC = () => {
   });
   const [loadingRate, setLoadingRate] = useState(false);
   const [savingAdj, setSavingAdj] = useState(false);
+  const [lastAdjVoucher, setLastAdjVoucher] = useState<{
+    referenceNumber: string;
+    txnNumber: string;
+    adjustmentDate: string;
+    itemLabel: string;
+    warehouseName: string;
+    direction: 'IN' | 'OUT';
+    quantity: number;
+    unitRateUsed: number;
+    balanceAfter: number;
+    remarks: string;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -161,11 +180,85 @@ export const InventoryLedgerPage: React.FC = () => {
     if (defaultItem) fetchDefaultRate(defaultItem, defaultWh);
   };
 
+  const exportAdjustmentBannerVoucher = (format: 'excel' | 'pdf') => {
+    if (!lastAdjVoucher) return;
+    const headerFields = [
+      { label: 'Adjustment Voucher #', value: lastAdjVoucher.referenceNumber },
+      { label: 'Transaction #', value: lastAdjVoucher.txnNumber },
+      { label: 'Adjustment Date', value: formatDate(lastAdjVoucher.adjustmentDate) },
+      { label: 'Direction', value: lastAdjVoucher.direction === 'IN' ? 'Increment (+)' : 'Decrement (-)' },
+      { label: 'Item', value: lastAdjVoucher.itemLabel },
+      { label: 'Warehouse', value: lastAdjVoucher.warehouseName },
+      { label: 'Quantity', value: formatNumber(lastAdjVoucher.quantity) },
+      { label: 'Unit Rate (NPR)', value: formatCurrency(lastAdjVoucher.unitRateUsed) },
+      { label: 'Total Value (NPR)', value: formatCurrency(lastAdjVoucher.quantity * lastAdjVoucher.unitRateUsed) },
+      { label: 'Balance After', value: formatNumber(lastAdjVoucher.balanceAfter) },
+      { label: 'Remarks', value: lastAdjVoucher.remarks },
+    ];
+    const lineItems = [
+      {
+        item: lastAdjVoucher.itemLabel,
+        direction: lastAdjVoucher.direction,
+        qty: lastAdjVoucher.quantity,
+        rate_npr: lastAdjVoucher.unitRateUsed,
+        total_npr: Number((lastAdjVoucher.quantity * lastAdjVoucher.unitRateUsed).toFixed(2)),
+        balance_after: lastAdjVoucher.balanceAfter,
+      },
+    ];
+    const safeFile = `adjustment_${lastAdjVoucher.referenceNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    if (format === 'excel') {
+      exportVoucherToExcel(`Inventory Adjustment — ${lastAdjVoucher.referenceNumber}`, headerFields, lineItems, safeFile);
+    } else {
+      exportVoucherToPdf(`Inventory Adjustment — ${lastAdjVoucher.referenceNumber}`, headerFields, lineItems, safeFile);
+    }
+  };
+
+  const exportTxnVoucher = (l: LedgerTxnRow, format: 'excel' | 'pdf') => {
+    const refLabel = l.reference_number || l.txn_number;
+    const headerFields = [
+      { label: 'Voucher / Ref #', value: refLabel },
+      { label: 'Transaction #', value: l.txn_number },
+      { label: 'Date', value: formatDate(l.txn_date) },
+      { label: 'Transaction Type', value: l.txn_type },
+      { label: 'Item', value: `${l.item_code} — ${l.item_name}` },
+      { label: 'Warehouse', value: l.warehouse_name },
+      { label: 'Batch #', value: l.batch_number || '—' },
+      { label: 'Cost Basis', value: COST_BASIS_LABELS[l.cost_basis || l.txn_type] || l.txn_type },
+      { label: 'Unit Rate (NPR)', value: formatCurrency(l.unit_rate) },
+      { label: 'Total Value (NPR)', value: formatCurrency(l.total_value_npr) },
+      { label: 'Balance After', value: `${formatNumber(l.balance_after)} ${l.unit_symbol || ''}` },
+      { label: 'Remarks', value: [l.overhead_details, l.remarks].filter(Boolean).join(' | ') || '—' },
+    ];
+    const lineItems = [
+      {
+        item_code: l.item_code,
+        item_name: l.item_name,
+        in_qty: l.in_qty,
+        out_qty: l.out_qty,
+        unit: l.unit_symbol || '',
+        rate_npr: l.unit_rate,
+        total_npr: l.total_value_npr,
+        balance_after: l.balance_after,
+      },
+    ];
+    const safeFile = `voucher_${refLabel.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    if (format === 'excel') {
+      exportVoucherToExcel(`Inventory Voucher — ${refLabel}`, headerFields, lineItems, safeFile);
+    } else {
+      exportVoucherToPdf(`Inventory Voucher — ${refLabel}`, headerFields, lineItems, safeFile);
+    }
+  };
+
   const handleSaveAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingAdj(true);
     try {
-      await apiPost('/inventory/adjustment', {
+      const res = await apiPost<{
+        txnNumber: string;
+        referenceNumber: string;
+        unitRateUsed: number;
+        balanceAfter: number;
+      }>('/inventory/adjustment', {
         adjustmentDate: adjForm.adjustmentDate,
         itemId: adjForm.itemId,
         warehouseId: adjForm.warehouseId,
@@ -175,7 +268,21 @@ export const InventoryLedgerPage: React.FC = () => {
         batchNumber: adjForm.batchNumber || undefined,
         remarks: adjForm.remarks.trim(),
       });
-      notifySuccess('Adjustment Posted', 'Stock balance and item ledger updated.');
+      const itemObj = master?.items.find((i) => i.id === adjForm.itemId);
+      const whObj = master?.warehouses.find((w) => w.id === adjForm.warehouseId);
+      setLastAdjVoucher({
+        referenceNumber: res.data.referenceNumber,
+        txnNumber: res.data.txnNumber,
+        adjustmentDate: adjForm.adjustmentDate,
+        itemLabel: itemObj ? `${itemObj.item_code} — ${itemObj.item_name}` : adjForm.itemId,
+        warehouseName: whObj?.name || adjForm.warehouseId,
+        direction: adjForm.direction,
+        quantity: Number(adjForm.quantity),
+        unitRateUsed: Number(res.data.unitRateUsed || adjForm.unitRate),
+        balanceAfter: Number(res.data.balanceAfter || 0),
+        remarks: adjForm.remarks.trim(),
+      });
+      notifySuccess('Adjustment Posted', `${res.data.referenceNumber} updated stock balance and item ledger.`);
       setAdjModal(false);
       await loadData();
     } catch (err) {
@@ -361,6 +468,31 @@ export const InventoryLedgerPage: React.FC = () => {
       align: 'right',
       render: (l) => <span className="font-mono text-xs">{formatCurrency(l.total_value_npr)}</span>,
     },
+    {
+      key: 'voucher',
+      header: 'Voucher',
+      align: 'right',
+      render: (l) => (
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => exportTxnVoucher(l, 'excel')}
+            title={`Export ${l.reference_number || l.txn_number} (Excel)`}
+            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportTxnVoucher(l, 'pdf')}
+            title={`Export ${l.reference_number || l.txn_number} (PDF)`}
+            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -401,6 +533,39 @@ export const InventoryLedgerPage: React.FC = () => {
           </div>
         }
       />
+
+      {lastAdjVoucher && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-950">
+          <div>
+            <span className="font-semibold">Adjustment Voucher Ready: </span>
+            <span className="font-mono font-bold">{lastAdjVoucher.referenceNumber}</span>
+            <span className="text-emerald-800"> — {lastAdjVoucher.itemLabel} ({lastAdjVoucher.direction === 'IN' ? '+' : '-'}{formatNumber(lastAdjVoucher.quantity)})</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => exportAdjustmentBannerVoucher('excel')}
+              className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => exportAdjustmentBannerVoucher('pdf')}
+              className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1 font-semibold text-red-700 hover:bg-red-50"
+            >
+              <FileText className="h-3.5 w-3.5" /> PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastAdjVoucher(null)}
+              className="ml-1 text-emerald-700 hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {lowCount > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">

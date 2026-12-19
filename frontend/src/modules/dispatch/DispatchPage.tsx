@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -7,7 +7,14 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
+import {
+  exportVoucherToExcel,
+  exportVoucherToPdf,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  todayIso,
+} from '../../utils/formatters';
 
 interface DispatchRow {
   id: string;
@@ -99,6 +106,35 @@ export const DispatchPage: React.FC = () => {
     }
   };
 
+  const exportDispatchVoucher = (d: DispatchRow, format: 'excel' | 'pdf') => {
+    const headerFields = [
+      { label: 'Dispatch Voucher #', value: d.dispatch_number },
+      { label: 'Delivery Challan #', value: d.delivery_challan_number },
+      { label: 'Dispatch Date', value: formatDate(d.dispatch_date) },
+      { label: 'Customer / Hospital', value: d.customer_name },
+      { label: 'Dispatch Warehouse', value: d.warehouse_name },
+      { label: 'Vehicle Number', value: d.vehicle_number },
+      { label: 'Driver Name', value: d.driver_name },
+      { label: 'Driver Phone', value: d.driver_phone },
+      { label: 'Total Quantity', value: formatNumber(d.total_qty) },
+      { label: 'Total Billing Value', value: formatCurrency(d.total_value_npr) },
+      { label: 'Status', value: d.status },
+    ];
+    const lineItems = d.items.map((it) => ({
+      item_code: it.item_code,
+      item_name: it.item_name,
+      qty: it.quantity,
+      unit: it.unit_symbol,
+      total_value_npr: it.total_value_npr,
+    }));
+    const safeFile = `dispatch_${d.dispatch_number.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    if (format === 'excel') {
+      exportVoucherToExcel(`Dispatch Voucher — ${d.dispatch_number}`, headerFields, lineItems, safeFile);
+    } else {
+      exportVoucherToPdf(`Dispatch Voucher — ${d.dispatch_number}`, headerFields, lineItems, safeFile);
+    }
+  };
+
   const columns: ColumnDef<DispatchRow>[] = [
     {
       key: 'number',
@@ -155,6 +191,31 @@ export const DispatchPage: React.FC = () => {
       key: 'status',
       header: 'Status',
       render: (d) => <StatusBadge status={d.status} />,
+    },
+    {
+      key: 'voucher',
+      header: 'Voucher',
+      align: 'right',
+      render: (d) => (
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => exportDispatchVoucher(d, 'excel')}
+            title="Export Dispatch Voucher (Excel)"
+            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportDispatchVoucher(d, 'pdf')}
+            title="Export Dispatch Voucher (PDF)"
+            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
     },
   ];
 

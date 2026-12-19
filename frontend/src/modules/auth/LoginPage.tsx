@@ -12,6 +12,27 @@ const ROLE_QUICK_ACCOUNTS = [
   { role: 'Dispatch Officer', username: 'dispatch', desc: 'Customers, Delivery Challans, Dispatch' },
 ];
 
+const ROUTE_PERMISSION_ORDER: Array<{ path: string; perms: string[] }> = [
+  { path: '/dashboard', perms: ['DASHBOARD_VIEW'] },
+  { path: '/indents', perms: ['INDENT_MANAGE', 'INDENT_APPROVE'] },
+  { path: '/suppliers', perms: ['SUPPLIER_MANAGE', 'PO_MANAGE'] },
+  { path: '/freight-forwarders', perms: ['SUPPLIER_MANAGE', 'SHIPMENT_MANAGE'] },
+  { path: '/quotations', perms: ['QUOTATION_MANAGE', 'QUOTATION_MD_APPROVE'] },
+  { path: '/purchase-orders', perms: ['PO_MANAGE', 'PO_APPROVE', 'GRN_POST'] },
+  { path: '/payments', perms: ['PAYMENT_MANAGE', 'PO_MANAGE'] },
+  { path: '/freight-quotations', perms: ['SHIPMENT_MANAGE', 'PAYMENT_MANAGE', 'PO_MANAGE'] },
+  { path: '/shipments', perms: ['SHIPMENT_MANAGE', 'PO_MANAGE'] },
+  { path: '/tenders', perms: ['TENDER_MANAGE'] },
+  { path: '/items', perms: ['ITEM_MANAGE', 'INVENTORY_VIEW', 'BOM_MANAGE'] },
+  { path: '/bom', perms: ['BOM_MANAGE', 'PRODUCTION_MANAGE'] },
+  { path: '/production', perms: ['PRODUCTION_MANAGE'] },
+  { path: '/inventory', perms: ['INVENTORY_VIEW'] },
+  { path: '/grn', perms: ['GRN_POST', 'INVENTORY_VIEW'] },
+  { path: '/dispatch', perms: ['DISPATCH_MANAGE', 'INVENTORY_VIEW'] },
+  { path: '/reports', perms: ['REPORT_VIEW'] },
+  { path: '/users', perms: ['USER_ADMIN'] },
+];
+
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const { notifyError, notifySuccess } = useNotification();
@@ -25,9 +46,15 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await login(username, password);
-      notifySuccess('Signed in', `Welcome to DIPEN SYSTEM (${username})`);
-      navigate('/dashboard');
+      const loggedInUser = await login(username.trim(), password);
+      notifySuccess('Signed in', `Welcome to DIPEN SYSTEM (${loggedInUser.username})`);
+      const target =
+        loggedInUser.roles.includes('SUPER_ADMIN')
+          ? '/dashboard'
+          : ROUTE_PERMISSION_ORDER.find((r) =>
+              r.perms.some((p) => loggedInUser.permissions.includes(p))
+            )?.path || '/dashboard';
+      navigate(target);
     } catch (err) {
       notifyError('Authentication failed', err instanceof Error ? err.message : 'Invalid credentials');
     } finally {

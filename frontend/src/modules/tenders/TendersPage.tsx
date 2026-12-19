@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPatch, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -7,7 +7,14 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
+import {
+  exportVoucherToExcel,
+  exportVoucherToPdf,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  todayIso,
+} from '../../utils/formatters';
 
 interface TenderRow {
   id: string;
@@ -64,21 +71,56 @@ export const TendersPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
+  const openCreateModal = async () => {
+    try {
+      const res = await apiGet<{ code: string }>('/next-code/tender');
+      if (res?.code) setForm((prev) => ({ ...prev, tenderNumber: res.code }));
+    } catch {
+      // backend will auto-generate on save
+    }
+    setModalOpen(true);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiPost('/tenders', { ...form, items });
+      const res = await apiPost<{ tenderNumber: string }>('/tenders', { ...form, items });
       notifySuccess(
         'Tender Registered',
         form.tenderResult === 'Win'
-          ? 'Won tender automatically synced to Tender Tracking'
-          : 'Tender saved'
+          ? `${res.data.tenderNumber} won — synced to Tender Tracking`
+          : `Voucher ${res.data.tenderNumber} saved`
       );
       setModalOpen(false);
       loadData();
     } catch (err) {
       notifyError('Save failed', err instanceof Error ? err.message : '');
     }
+  };
+
+  const exportSingleTender = (t: TenderRow, format: 'excel' | 'pdf') => {
+    const headers = [
+      { label: 'Tender Voucher #', value: t.tender_number },
+      { label: 'Tender Title', value: t.tender_name },
+      { label: 'Organization', value: t.organization_name },
+      { label: 'Address', value: t.address },
+      { label: 'Contact Info', value: t.contact_info },
+      { label: 'Publication Date', value: formatDate(t.publication_date) },
+      { label: 'Submission Deadline', value: formatDate(t.submission_deadline) },
+      { label: 'Bid Security (NPR)', value: formatCurrency(t.bid_security_amount) },
+      { label: 'Security Status', value: t.bid_security_status },
+      { label: 'Result', value: t.tender_result },
+    ];
+    const lines = t.items.map((it) => ({
+      item_name: it.item_name,
+      unit: it.unit_name,
+      quantity: it.quantity,
+      rate: it.rate,
+      amount: it.amount,
+    }));
+    const file = `tender_voucher_${t.tender_number.replace(/\//g, '-')}`;
+    if (format === 'excel') exportVoucherToExcel(`Tender Voucher — ${t.tender_number}`, headers, lines, file);
+    else exportVoucherToPdf(`Tender Voucher — ${t.tender_number}`, headers, lines, file);
   };
 
   const handleResultUpdate = async (row: TenderRow, tenderResult: 'Pending' | 'Win' | 'Lose') => {
@@ -168,6 +210,31 @@ export const TendersPage: React.FC = () => {
           <StatusBadge status={t.tender_result} />
         ),
     },
+    {
+      key: 'voucher',
+      header: 'Voucher',
+      align: 'right',
+      render: (t) => (
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => exportSingleTender(t, 'excel')}
+            title="Export Tender Voucher Excel"
+            className="rounded border border-slate-200 p-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportSingleTender(t, 'pdf')}
+            title="Export Tender Voucher PDF"
+            className="rounded border border-slate-200 p-1 text-red-700 hover:bg-red-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -179,7 +246,7 @@ export const TendersPage: React.FC = () => {
           hasPermission('TENDER_MANAGE') && (
             <button
               type="button"
-              onClick={() => setModalOpen(true)}
+              onClick={openCreateModal}
               className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-700"
             >
               <Plus className="h-4 w-4" />
@@ -218,8 +285,8 @@ export const TendersPage: React.FC = () => {
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Tender Number</label>
-              <input type="text" required value={form.tenderNumber} onChange={(e) => setForm({ ...form, tenderNumber: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="TND-2026-005" />
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Tender Number (Auto)</label>
+              <input type="text" value={form.tenderNumber} onChange={(e) => setForm({ ...form, tenderNumber: e.target.value })} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold" placeholder="TND-83/84-0001" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">Tender Title</label>

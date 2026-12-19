@@ -16,6 +16,8 @@ import { Modal } from '../../components/ui/Modal';
 import {
   exportRowsToExcel,
   exportRowsToPdf,
+  exportVoucherToExcel,
+  exportVoucherToPdf,
   formatCurrency,
   formatDate,
   formatNumber,
@@ -212,6 +214,42 @@ export const ItemLedgerDetailPage: React.FC = () => {
       buildExportRows(),
       `item_ledger_${data.item.item_code}`
     );
+  };
+
+  const exportRowVoucher = (t: ItemLedgerResponse['transactions'][number], format: 'excel' | 'pdf') => {
+    if (!data) return;
+    const refLabel = t.reference_number || t.txn_number;
+    const headerFields = [
+      { label: 'Voucher / Ref #', value: refLabel },
+      { label: 'Transaction #', value: t.txn_number },
+      { label: 'Date', value: formatDate(t.txn_date) },
+      { label: 'Module / Source', value: TXN_LABELS[t.txn_type] || t.txn_type },
+      { label: 'Item', value: `${data.item.item_code} — ${data.item.item_name}` },
+      { label: 'Warehouse', value: t.warehouse_name },
+      { label: 'Batch #', value: t.batch_number || '—' },
+      { label: 'Cost Basis', value: COST_BASIS_LABELS[t.cost_basis || t.txn_type] || t.txn_type },
+      { label: 'Unit Rate (NPR)', value: formatCurrency(t.unit_rate) },
+      { label: 'Total Value (NPR)', value: formatCurrency(t.total_value_npr) },
+      { label: 'Running Balance', value: `${formatNumber(t.running_balance)} ${data.item.unit_symbol} (${t.uom_balance_display})` },
+      { label: 'Details', value: [t.overhead_details, t.remarks].filter(Boolean).join(' | ') || '—' },
+    ];
+    const lineItems = [
+      {
+        item_code: data.item.item_code,
+        in_qty: t.in_qty,
+        out_qty: t.out_qty,
+        unit: data.item.unit_symbol,
+        rate_npr: t.unit_rate,
+        total_npr: t.total_value_npr,
+        balance: t.running_balance,
+      },
+    ];
+    const safeFile = `voucher_${refLabel.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    if (format === 'excel') {
+      exportVoucherToExcel(`Inventory Voucher — ${refLabel}`, headerFields, lineItems, safeFile);
+    } else {
+      exportVoucherToPdf(`Inventory Voucher — ${refLabel}`, headerFields, lineItems, safeFile);
+    }
   };
 
   return (
@@ -414,20 +452,21 @@ export const ItemLedgerDetailPage: React.FC = () => {
                 <th className="px-3 py-3 text-right whitespace-nowrap">Balance (UOM)</th>
                 <th className="px-3 py-3 text-right whitespace-nowrap">Value (NPR)</th>
                 <th className="px-3 py-3">Overhead / Remarks</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Voucher</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 Array.from({ length: 4 }).map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={9} className="px-4 py-3">
+                    <td colSpan={10} className="px-4 py-3">
                       <div className="h-4 w-full rounded bg-slate-100" />
                     </td>
                   </tr>
                 ))
               ) : !data || data.transactions.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={10} className="px-6 py-12 text-center text-slate-500">
                     No movements recorded for this item in the selected range.
                   </td>
                 </tr>
@@ -491,6 +530,26 @@ export const ItemLedgerDetailPage: React.FC = () => {
                       )}
                       {t.remarks && <span className="block text-slate-500">{t.remarks}</span>}
                       {!t.overhead_details && !t.remarks && '—'}
+                    </td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => exportRowVoucher(t, 'excel')}
+                          title={`Export ${t.reference_number} (Excel)`}
+                          className="rounded border border-emerald-200 bg-emerald-50 p-1 text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => exportRowVoucher(t, 'pdf')}
+                          title={`Export ${t.reference_number} (PDF)`}
+                          className="rounded border border-red-200 bg-red-50 p-1 text-red-700 hover:bg-red-100"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

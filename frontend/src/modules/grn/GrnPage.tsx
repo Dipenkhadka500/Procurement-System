@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -7,7 +7,14 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatCurrency, formatDate, formatNumber, todayIso } from '../../utils/formatters';
+import {
+  exportVoucherToExcel,
+  exportVoucherToPdf,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  todayIso,
+} from '../../utils/formatters';
 
 interface GrnRow {
   id: string;
@@ -156,6 +163,34 @@ export const GrnPage: React.FC = () => {
     }
   };
 
+  const exportGrnVoucher = (g: GrnRow, format: 'excel' | 'pdf') => {
+    const headerFields = [
+      { label: 'GRN Voucher #', value: g.grn_number },
+      { label: 'GRN Date', value: formatDate(g.grn_date) },
+      { label: 'Purchase Order #', value: g.po_number },
+      { label: 'Supplier', value: g.supplier_name },
+      { label: 'Receiving Warehouse', value: g.warehouse_name },
+      { label: 'Supplier Invoice #', value: `${g.invoice_number} (${formatDate(g.invoice_date)})` },
+      { label: 'Currency', value: g.currency },
+      { label: 'Total Landed Value (NPR)', value: formatCurrency(g.total_value_npr) },
+      { label: 'Status', value: g.status },
+    ];
+    const lineItems = g.items.map((it) => ({
+      item_code: it.item_code,
+      item_name: it.item_name,
+      qty: it.quantity,
+      unit: it.unit_symbol,
+      batch_number: it.batch_number,
+      storage_location: it.storage_location,
+    }));
+    const safeFile = `grn_${g.grn_number.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    if (format === 'excel') {
+      exportVoucherToExcel(`Goods Receipt Note — ${g.grn_number}`, headerFields, lineItems, safeFile);
+    } else {
+      exportVoucherToPdf(`Goods Receipt Note — ${g.grn_number}`, headerFields, lineItems, safeFile);
+    }
+  };
+
   const columns: ColumnDef<GrnRow>[] = [
     {
       key: 'grn',
@@ -202,6 +237,31 @@ export const GrnPage: React.FC = () => {
       key: 'status',
       header: 'Status',
       render: (g) => <StatusBadge status={g.status} />,
+    },
+    {
+      key: 'voucher',
+      header: 'Voucher',
+      align: 'right',
+      render: (g) => (
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => exportGrnVoucher(g, 'excel')}
+            title="Export GRN Voucher (Excel)"
+            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportGrnVoucher(g, 'pdf')}
+            title="Export GRN Voucher (PDF)"
+            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ),
     },
   ];
 

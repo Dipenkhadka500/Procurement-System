@@ -12,7 +12,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   master: MasterBundle | null;
   isLoading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshMaster: () => Promise<void>;
   hasPermission: (...codes: string[]) => boolean;
@@ -60,7 +60,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     restoreSession();
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string): Promise<AuthUser> => {
     const res = await apiPost<{ token: string; user: AuthUser }>('/auth/login', {
       username,
       password,
@@ -69,6 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.data.user);
     const bundle = await apiGet<MasterBundle>('/master/bundle');
     setMaster(bundle);
+    return res.data.user;
   }, []);
 
   const logout = useCallback(async () => {

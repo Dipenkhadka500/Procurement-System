@@ -1,12 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { Pencil, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPatch } from '../../services/api';
 import { useNotification } from '../../contexts/NotificationContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatCurrency, formatDate, formatNumber } from '../../utils/formatters';
+import {
+  exportVoucherToExcel,
+  exportVoucherToPdf,
+  formatCurrency,
+  formatDate,
+  formatNumber,
+} from '../../utils/formatters';
 
 interface TrackingRow {
   id: string;
@@ -108,6 +114,37 @@ export const TenderTrackingPage: React.FC = () => {
     }
   };
 
+  const exportTrackingVoucher = (r: TrackingRow, format: 'excel' | 'pdf') => {
+    const headerFields = [
+      { label: 'Tender Voucher #', value: r.tender_number },
+      { label: 'Tender Name', value: r.tender_name },
+      { label: 'Authority Address', value: r.address },
+      { label: 'Contact Info', value: r.contact_info },
+      { label: 'Submission Date', value: formatDate(r.last_submission_date) },
+      { label: 'Contracted Item', value: `${r.item_name} (${formatNumber(r.quantity)} ${r.unit})` },
+      { label: 'Rate (incl. VAT)', value: formatCurrency(r.rate_incl_vat) },
+      { label: 'Total Amount', value: formatCurrency(r.amount) },
+      { label: 'Production Status', value: r.production_status },
+      { label: 'Dispatch Status', value: `${r.dispatch_status} (${formatDate(r.dispatch_date)})` },
+      { label: 'Remarks', value: r.remarks || '—' },
+    ];
+    const lineItems = [
+      { milestone: 'Muchulka', status: r.muchulka_status, date: formatDate(r.muchulka_date) },
+      { milestone: 'LOI (Letter of Intent)', status: r.loi_status, date: formatDate(r.loi_date) },
+      { milestone: 'LOA (Letter of Award)', status: r.loa_status, date: formatDate(r.loa_date) },
+      { milestone: 'Performance Guarantee (PG)', status: r.pg_status, date: formatDate(r.pg_date) },
+      { milestone: 'Sample Submission', status: r.sample_submission_status, date: formatDate(r.sample_submission_date) },
+      { milestone: 'Production', status: r.production_status, date: '—' },
+      { milestone: 'Dispatch', status: r.dispatch_status, date: formatDate(r.dispatch_date) },
+    ];
+    const safeFile = `tender_tracking_${r.tender_number.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    if (format === 'excel') {
+      exportVoucherToExcel(`Tender Tracking — ${r.tender_number}`, headerFields, lineItems, safeFile);
+    } else {
+      exportVoucherToPdf(`Tender Tracking — ${r.tender_number}`, headerFields, lineItems, safeFile);
+    }
+  };
+
   const columns: ColumnDef<TrackingRow>[] = [
     {
       key: 'tender',
@@ -160,16 +197,34 @@ export const TenderTrackingPage: React.FC = () => {
     },
     {
       key: 'actions',
-      header: 'Update',
+      header: 'Voucher / Update',
       align: 'right',
       render: (r) => (
-        <button
-          type="button"
-          onClick={() => openEdit(r)}
-          className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          <Pencil className="h-3.5 w-3.5" /> Milestones
-        </button>
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => exportTrackingVoucher(r, 'excel')}
+            title="Export Tracking Voucher (Excel)"
+            className="rounded border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => exportTrackingVoucher(r, 'pdf')}
+            title="Export Tracking Voucher (PDF)"
+            className="rounded border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => openEdit(r)}
+            className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Pencil className="h-3.5 w-3.5" /> Milestones
+          </button>
+        </div>
       ),
     },
   ];

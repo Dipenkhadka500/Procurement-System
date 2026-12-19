@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { getDb, withTransaction } from '../../../database/db.ts';
 import { NotFoundError } from '../exception/AppError.ts';
-import { logAudit } from '../util/sequence.ts';
+import { logAudit, nextDocNumber } from '../util/sequence.ts';
 import type { AuthUser } from '../security/auth.ts';
 
 export function listTenders() {
@@ -19,7 +19,7 @@ export function listTenders() {
 
 export function createTender(
   payload: {
-    tenderNumber: string;
+    tenderNumber?: string;
     tenderName: string;
     organizationName: string;
     address: string;
@@ -36,13 +36,14 @@ export function createTender(
 ) {
   return withTransaction((db) => {
     const id = crypto.randomUUID();
+    const tenderNumber = payload.tenderNumber?.trim() || nextDocNumber(db, 'tenders', 'tender_number', 'TND');
     db.prepare(
       `INSERT INTO tenders
        (id, tender_number, tender_name, organization_name, address, contact_info, publication_date, submission_deadline, bid_security_amount, bid_security_status, tender_result, remarks, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
-      payload.tenderNumber,
+      tenderNumber,
       payload.tenderName,
       payload.organizationName,
       payload.address,
@@ -77,8 +78,8 @@ export function createTender(
       ensureTenderTrackingExists(db, id, user.id);
     }
 
-    logAudit(db, user.id, user.username, 'CREATE_TENDER', 'TENDER', id, `Registered tender ${payload.tenderNumber}`);
-    return { id, tenderNumber: payload.tenderNumber };
+    logAudit(db, user.id, user.username, 'CREATE_TENDER', 'TENDER', id, `Registered tender ${tenderNumber}`);
+    return { id, tenderNumber };
   });
 }
 

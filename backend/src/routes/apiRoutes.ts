@@ -7,7 +7,7 @@ import { authenticate, loadAuthUser, requirePermission, signToken } from '../sec
 import { sendSuccess } from '../dto/apiResponse.ts';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../exception/AppError.ts';
 import { getUploadFilePath, uploadMiddleware } from '../config/upload.ts';
-import { logAudit } from '../util/sequence.ts';
+import { logAudit, peekNextCode } from '../util/sequence.ts';
 import * as procurementService from '../service/procurementService.ts';
 import * as tenderService from '../service/tenderService.ts';
 import * as operationsService from '../service/operationsService.ts';
@@ -121,6 +121,18 @@ router.get(
   })
 );
 
+router.get(
+  '/next-code/:entity',
+  authenticate,
+  asyncHandler((req, res) => {
+    const db = getDb();
+    const entity = String(req.params.entity);
+    const code = peekNextCode(db, entity);
+    if (!code) throw new BadRequestError(`Unknown code sequence entity: ${entity}`);
+    sendSuccess(res, { entity, code });
+  })
+);
+
 // ======================== DASHBOARD ========================
 
 router.get(
@@ -221,7 +233,7 @@ router.post(
   asyncHandler((req, res) => {
     const schema = z.object({
       id: z.string().optional(),
-      supplierCode: z.string().min(2),
+      supplierCode: z.string().optional().default(''),
       name: z.string().min(2),
       panNumber: z.string().optional(),
       gstNumber: z.string().optional(),
@@ -254,7 +266,7 @@ router.post(
   asyncHandler((req, res) => {
     const schema = z.object({
       id: z.string().optional(),
-      code: z.string().min(2),
+      code: z.string().optional().default(''),
       name: z.string().min(2),
       address: z.string().min(2),
       contactPerson: z.string().min(2),
@@ -480,6 +492,86 @@ router.patch(
   })
 );
 
+// ======================== FREIGHT FORWARDER QUOTATIONS ========================
+
+router.get(
+  '/freight-quotations',
+  authenticate,
+  requirePermission('SHIPMENT_MANAGE', 'PAYMENT_MANAGE', 'PO_MANAGE', 'SUPPLIER_MANAGE'),
+  asyncHandler((req, res) => {
+    const paymentId = typeof req.query.paymentId === 'string' ? req.query.paymentId : undefined;
+    sendSuccess(res, procurementService.listFreightQuotations(paymentId));
+  })
+);
+
+router.post(
+  '/freight-quotations',
+  authenticate,
+  requirePermission('SHIPMENT_MANAGE', 'PAYMENT_MANAGE', 'PO_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      quotationDate: z.string().min(10),
+      etdDate: z.string().optional(),
+      paymentId: z.string().min(1),
+      freightForwarderId: z.string().min(1),
+      dealingPersonName: z.string().min(1),
+      contactNumber: z.string().min(3),
+      originLabel: z.string().optional(),
+      containerInfo: z.string().optional(),
+      seaFreightUsd: z.number().min(0),
+      lorryFreightInr: z.number().min(0),
+      shippingLine: z.string().optional(),
+      freeTimeDays: z.number().int().min(0).default(14),
+      remarks: z.string().optional(),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(
+      res,
+      procurementService.createFreightQuotation(parsed, req.user!),
+      'Freight forwarder quotation created',
+      201
+    );
+  })
+);
+
+router.post(
+  '/freight-quotations/:id/decision',
+  authenticate,
+  requirePermission('SHIPMENT_MANAGE', 'QUOTATION_MD_APPROVE', 'PO_APPROVE', 'PAYMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      action: z.enum(['APPROVED', 'REJECTED']),
+      remarks: z.string().optional(),
+    });
+    const { action, remarks } = schema.parse(req.body);
+    sendSuccess(
+      res,
+      procurementService.decideFreightQuotation(String(req.params.id), action, remarks, req.user!),
+      `Freight quotation ${action === 'APPROVED' ? 'approved' : 'rejected'}`
+    );
+  })
+);
+
+router.post(
+  '/freight-quotations/:id/attachment',
+  authenticate,
+  requirePermission('SHIPMENT_MANAGE', 'PAYMENT_MANAGE', 'PO_MANAGE'),
+  uploadMiddleware.single('file'),
+  asyncHandler((req, res) => {
+    if (!req.file) {
+      throw new BadRequestError('PDF attachment file is required');
+    }
+    const replaceExisting = req.body.replace === 'true';
+    const result = procurementService.attachDocumentToFreightQuotation(
+      String(req.params.id),
+      req.file,
+      replaceExisting,
+      req.user!
+    );
+    sendSuccess(res, result, 'Freight quotation PDF uploaded successfully', 201);
+  })
+);
+
 // ======================== IMPORT SHIPMENTS ========================
 
 router.get(
@@ -499,6 +591,7 @@ router.post(
     const schema = z.object({
       poId: z.string().min(1),
       freightForwarderId: z.string().min(1),
+      freightQuotationId: z.string().optional(),
       originRegion: z.enum(['India', 'Third Country']),
       shippingLine: z.string().min(2),
       pol: z.string().min(2),
@@ -548,7 +641,7 @@ router.post(
   requirePermission('TENDER_MANAGE'),
   asyncHandler((req, res) => {
     const schema = z.object({
-      tenderNumber: z.string().min(2),
+      tenderNumber: z.string().optional(),
       tenderName: z.string().min(2),
       organizationName: z.string().min(2),
       address: z.string().min(2),
@@ -626,7 +719,7 @@ router.post(
   asyncHandler((req, res) => {
     const schema = z.object({
       id: z.string().optional(),
-      itemCode: z.string().min(2),
+      itemCode: z.string().optional().default(''),
       itemName: z.string().min(2),
       categoryId: z.string().min(1),
       unitId: z.string().min(1),
@@ -695,7 +788,7 @@ router.post(
   asyncHandler((req, res) => {
     const schema = z.object({
       id: z.string().optional(),
-      code: z.string().min(2),
+      code: z.string().optional().default(''),
       name: z.string().min(2),
       location: z.string().min(2),
       managerName: z.string().optional(),
@@ -716,7 +809,7 @@ router.post(
   requirePermission('DISPATCH_MANAGE', 'USER_ADMIN'),
   asyncHandler((req, res) => {
     const schema = z.object({
-      code: z.string().min(2),
+      code: z.string().optional().default(''),
       name: z.string().min(2),
       panVatNumber: z.string().optional(),
       contactPerson: z.string().min(2),
@@ -833,6 +926,7 @@ router.post(
   requirePermission('BOM_MANAGE'),
   asyncHandler((req, res) => {
     const schema = z.object({
+      bomType: z.enum(['WIP', 'FG']).optional().default('FG'),
       bomName: z.string().min(2),
       finishedItemId: z.string().min(1),
       notes: z.string().optional(),
@@ -1049,9 +1143,33 @@ router.post(
       password: z.string().min(6),
       departmentId: z.string().optional(),
       phone: z.string().optional(),
-      roleId: z.string().min(1),
+      roleId: z.string().optional(),
+      roleIds: z.array(z.string().min(1)).optional(),
     });
     sendSuccess(res, masterAdminService.createUser(schema.parse(req.body), req.user!), 'User created successfully', 201);
+  })
+);
+
+router.patch(
+  '/users/:id',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      username: z.string().min(3),
+      email: z.string().email(),
+      fullName: z.string().min(2),
+      password: z.string().optional(),
+      departmentId: z.string().optional(),
+      phone: z.string().optional(),
+      roleIds: z.array(z.string().min(1)).min(1),
+      isActive: z.boolean().optional(),
+    });
+    sendSuccess(
+      res,
+      masterAdminService.updateUser(String(req.params.id), schema.parse(req.body), req.user!),
+      'User account updated successfully'
+    );
   })
 );
 
@@ -1062,6 +1180,106 @@ router.patch(
   asyncHandler((req, res) => {
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
     sendSuccess(res, masterAdminService.toggleUserActive(String(req.params.id), isActive, req.user!), 'User status updated');
+  })
+);
+
+router.post(
+  '/roles',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      name: z.string().min(2),
+      code: z.string().optional(),
+      description: z.string().optional(),
+      permissionIds: z.array(z.string().min(1)),
+    });
+    sendSuccess(res, masterAdminService.createRole(schema.parse(req.body), req.user!), 'Role created successfully', 201);
+  })
+);
+
+router.patch(
+  '/roles/:id',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      name: z.string().min(2),
+      description: z.string().optional(),
+      permissionIds: z.array(z.string().min(1)),
+    });
+    sendSuccess(
+      res,
+      masterAdminService.updateRole(String(req.params.id), schema.parse(req.body), req.user!),
+      'Role permissions updated successfully'
+    );
+  })
+);
+
+router.delete(
+  '/roles/:id',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    sendSuccess(
+      res,
+      masterAdminService.deleteRole(String(req.params.id), req.user!),
+      'Role deleted successfully'
+    );
+  })
+);
+
+router.get(
+  '/settings/exchange-rate-history',
+  authenticate,
+  asyncHandler((req, res) => {
+    const dateParam = typeof req.query.date === 'string' ? req.query.date : '';
+    if (dateParam) {
+      sendSuccess(res, masterAdminService.getExchangeRateForDate(dateParam));
+      return;
+    }
+    sendSuccess(res, masterAdminService.listExchangeRateHistory());
+  })
+);
+
+router.post(
+  '/settings/exchange-rate-history',
+  authenticate,
+  requirePermission('USER_ADMIN', 'PAYMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format'),
+      usdRate: z.number().positive(),
+      inrRate: z.number().positive(),
+      eurRate: z.number().positive(),
+      gbpRate: z.number().positive(),
+      cnyRate: z.number().positive(),
+      remarks: z.string().optional(),
+      recalculateExisting: z.boolean().optional(),
+    });
+    sendSuccess(
+      res,
+      masterAdminService.upsertExchangeRateHistory(schema.parse(req.body), req.user!),
+      'Exchange rates saved for selected effective date'
+    );
+  })
+);
+
+router.delete(
+  '/settings/exchange-rate-history/:effectiveDate',
+  authenticate,
+  requirePermission('USER_ADMIN', 'PAYMENT_MANAGE'),
+  asyncHandler((req, res) => {
+    const dateStr = String(req.params.effectiveDate);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      res.status(400).json({ success: false, message: 'Invalid effective date format' });
+      return;
+    }
+    sendSuccess(
+      res,
+      masterAdminService.deleteExchangeRateHistory(dateStr, req.user!),
+      'Date-wise exchange rate entry deleted'
+    );
   })
 );
 
