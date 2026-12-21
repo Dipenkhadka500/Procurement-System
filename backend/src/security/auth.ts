@@ -69,7 +69,7 @@ export function loadAuthUser(userId: string): AuthUser | null {
 export function authenticate(req: Request, _res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
   const queryToken = typeof req.query.token === 'string' ? req.query.token : undefined;
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : queryToken;
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : queryToken?.trim();
 
   if (!token) {
     next(new UnauthorizedError('Missing authentication token'));
@@ -77,7 +77,10 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
   }
 
   try {
-    const decoded = jwt.verify(token, env.jwtSecret) as { sub: string };
+    const decoded = jwt.verify(token, env.jwtSecret, { clockTolerance: 30 }) as {
+      sub: string;
+      username?: string;
+    };
     const authUser = loadAuthUser(decoded.sub);
     if (!authUser) {
       next(new UnauthorizedError('User account is disabled or no longer exists'));
@@ -85,7 +88,11 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
     }
     req.user = authUser;
     next();
-  } catch {
+  } catch (err) {
+    if (err instanceof jwt.TokenExpiredError) {
+      next(new UnauthorizedError('Session expired. Please sign in again.'));
+      return;
+    }
     next(new UnauthorizedError('Invalid or expired authentication token'));
   }
 }

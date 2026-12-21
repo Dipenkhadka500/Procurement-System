@@ -115,6 +115,15 @@ function runMigrations(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_freight_quotations_payment ON freight_quotations(payment_id);
   `);
 
+  // Internal server-only runtime store (never returned by any API endpoint)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS _internal_runtime (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
   // Create FIFO cost layers table if missing (derived & synchronized with OPENING and GRN_RECEIPT)
   db.exec(`
     CREATE TABLE IF NOT EXISTS inventory_cost_layers (

@@ -108,9 +108,25 @@ apiClient.interceptors.response.use(
   (error: AxiosError<ApiEnvelope<unknown>>) => {
     endRequest();
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
-      setStoredToken(null);
-      clearOfflineCache();
-      unauthorizedListeners.forEach((fn) => fn());
+      const currentToken = getStoredToken();
+      const rawAuth =
+        (error.config?.headers &&
+          (typeof error.config.headers.get === 'function'
+            ? error.config.headers.get('Authorization')
+            : (error.config.headers as Record<string, unknown>).Authorization)) ||
+        '';
+      const reqAuth = typeof rawAuth === 'string' ? rawAuth.trim() : '';
+
+      // Ignore stale 401 responses from an older/empty token so they cannot wipe a fresh login
+      if (currentToken && reqAuth !== `Bearer ${currentToken}`) {
+        return Promise.reject(error);
+      }
+
+      if (currentToken) {
+        setStoredToken(null);
+        clearOfflineCache();
+        unauthorizedListeners.forEach((fn) => fn());
+      }
     }
     return Promise.reject(error);
   }

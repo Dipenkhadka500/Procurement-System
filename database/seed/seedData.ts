@@ -124,13 +124,13 @@ export function seedInitialData(db: Database.Database): void {
       'DASHBOARD_VIEW', 'INVENTORY_VIEW', 'DISPATCH_MANAGE', 'TENDER_MANAGE', 'REPORT_VIEW',
     ]);
 
-    // 4. Users (5 demo users matching the 5 RBAC roles)
+    // 4. Users (5 demo users matching the 5 RBAC roles — deterministic IDs keep tokens valid across serverless cold starts)
     const userIds = {
-      admin: uid(),
-      proc: uid(),
-      store: uid(),
-      prod: uid(),
-      disp: uid(),
+      admin: 'usr-seed-admin',
+      proc: 'usr-seed-procurement',
+      store: 'usr-seed-store',
+      prod: 'usr-seed-production',
+      disp: 'usr-seed-dispatch',
     };
     const insertUser = db.prepare(
       'INSERT INTO users (id, username, email, full_name, password_hash, department_id, phone) VALUES (?, ?, ?, ?, ?, ?, ?)'
