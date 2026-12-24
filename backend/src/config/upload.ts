@@ -45,5 +45,28 @@ export const uploadMiddleware = multer({
 
 export function getUploadFilePath(storedName: string): string {
   const safeName = path.basename(storedName);
-  return path.join(uploadRoot, safeName);
+  const resolvedRoot = path.resolve(uploadRoot);
+  const resolvedPath = path.resolve(resolvedRoot, safeName);
+  if (!resolvedPath.startsWith(resolvedRoot + path.sep)) {
+    throw new BadRequestError('Invalid attachment file path');
+  }
+  return resolvedPath;
 }
+
+const allowedImportExtensions = new Set(['.csv', '.json', '.xlsx', '.xls']);
+
+export const tenderImportUploadMiddleware = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10 MB
+  },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!allowedImportExtensions.has(ext)) {
+      cb(new BadRequestError('Only .csv, .json, .xlsx, or .xls files are allowed for PPMO data imports'));
+      return;
+    }
+    cb(null, true);
+  },
+});
+

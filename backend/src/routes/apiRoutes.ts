@@ -6,10 +6,11 @@ import { getDb, withTransaction } from '../../../database/db.ts';
 import { authenticate, loadAuthUser, requirePermission, signToken } from '../security/auth.ts';
 import { sendSuccess } from '../dto/apiResponse.ts';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../exception/AppError.ts';
-import { getUploadFilePath, uploadMiddleware } from '../config/upload.ts';
+import { getUploadFilePath, uploadMiddleware, tenderImportUploadMiddleware } from '../config/upload.ts';
 import { logAudit, peekNextCode } from '../util/sequence.ts';
 import * as procurementService from '../service/procurementService.ts';
 import * as tenderService from '../service/tenderService.ts';
+import * as ppmoSyncService from '../service/ppmoSyncService.ts';
 import * as operationsService from '../service/operationsService.ts';
 import * as inventoryService from '../service/inventoryService.ts';
 import * as dashboardReportService from '../service/dashboardReportService.ts';
@@ -630,8 +631,171 @@ router.get(
   '/tenders',
   authenticate,
   requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(
+      res,
+      tenderService.listTenders({
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+        sourceType: typeof req.query.sourceType === 'string' ? req.query.sourceType : undefined,
+        lifecycleStatus: typeof req.query.lifecycleStatus === 'string' ? req.query.lifecycleStatus : undefined,
+        eligibilityStatus: typeof req.query.eligibilityStatus === 'string' ? req.query.eligibilityStatus : undefined,
+        province: typeof req.query.province === 'string' ? req.query.province : undefined,
+        district: typeof req.query.district === 'string' ? req.query.district : undefined,
+        productCategory: typeof req.query.productCategory === 'string' ? req.query.productCategory : undefined,
+        dateFrom: typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined,
+        dateTo: typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined,
+      })
+    );
+  })
+);
+
+router.get(
+  '/tenders/assignees',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
   asyncHandler((_req, res) => {
-    sendSuccess(res, tenderService.listTenders());
+    sendSuccess(res, tenderService.listEligibleAssignees());
+  })
+);
+
+router.get(
+  '/tenders/company-profile',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, tenderService.getCompanyTenderProfile());
+  })
+);
+
+router.patch(
+  '/tenders/company-profile',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      companyName: z.string().min(2),
+      targetProducts: z.array(z.string().min(1)).min(1),
+      documents: z.array(
+        z.object({
+          key: z.string().min(1),
+          label: z.string().min(1),
+          available: z.boolean(),
+          refNo: z.string().default(''),
+          expiryDate: z.string().default(''),
+          notes: z.string().default(''),
+        })
+      ),
+    });
+    sendSuccess(
+      res,
+      tenderService.updateCompanyTenderProfile(schema.parse(req.body), req.user!),
+      'Company tender profile updated & pending tenders re-evaluated'
+    );
+  })
+);
+
+router.get(
+  '/tenders/sync/settings',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, tenderService.getSyncSettings());
+  })
+);
+
+router.patch(
+  '/tenders/sync/settings',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      ppmoFeedUrl: z.string().optional(),
+      ppmoResultsUrl: z.string().optional(),
+      apiKeyHeaderName: z.string().optional(),
+      authorizedFeedHosts: z.string().optional(),
+      connectorMode: z.enum(['AUTO', 'OFFICIAL_API', 'PUBLIC_FEED']).optional(),
+      tenderSyncIntervalMin: z.number().int().min(5).max(1440),
+      resultSyncIntervalMin: z.number().int().min(15).max(1440),
+      autoSyncEnabled: z.boolean(),
+      maxRetries: z.number().int().min(0).max(5),
+    });
+    const updated = await tenderService.updateSyncSettings(schema.parse(req.body), req.user!);
+    sendSuccess(res, updated, 'PPMO sync configuration saved');
+  })
+);
+
+router.get(
+  '/tenders/sync/logs',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 40;
+    sendSuccess(res, tenderService.listSyncLogs(Number.isFinite(limit) ? limit : 40));
+  })
+);
+
+router.post(
+  '/tenders/sync/run',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      syncType: z.enum(['TENDERS_AMENDMENTS', 'RESULTS']).default('TENDERS_AMENDMENTS'),
+    });
+    const { syncType } = schema.parse(req.body || {});
+    const result = await ppmoSyncService.runPpmoSync(syncType, req.user!);
+    sendSuccess(res, result, result.message);
+  })
+);
+
+router.post(
+  '/tenders/import',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  tenderImportUploadMiddleware.single('file'),
+  asyncHandler((req, res) => {
+    const syncTypeRaw = typeof req.body?.syncType === 'string' ? req.body.syncType : 'FILE_IMPORT';
+    const syncType: ppmoSyncService.SyncType =
+      syncTypeRaw === 'RESULTS' ? 'RESULTS' : syncTypeRaw === 'TENDERS_AMENDMENTS' ? 'TENDERS_AMENDMENTS' : 'FILE_IMPORT';
+
+    let notices: ppmoSyncService.NormalizedNotice[] = [];
+    let sourceName = 'Official PPMO File Import';
+
+    if (req.file) {
+      notices = ppmoSyncService.parseUploadedNoticeBuffer(req.file.buffer, req.file.originalname);
+      sourceName = `File Import (${req.file.originalname})`;
+    } else if (typeof req.body?.rawText === 'string' && req.body.rawText.trim()) {
+      notices = ppmoSyncService.parseRawNoticesText(req.body.rawText);
+      sourceName = 'Pasted Official Notice Feed';
+    } else {
+      throw new BadRequestError('Upload a .csv, .json, or .xlsx file or paste official notice data.');
+    }
+
+    if (notices.length === 0) {
+      throw new BadRequestError('No valid tender notices were found in the supplied data.');
+    }
+
+    const summary = ppmoSyncService.ingestNotices(notices, {
+      dataSource: 'PPMO_FILE_IMPORT',
+      syncType,
+      sourceName,
+      user: req.user!,
+    });
+    sendSuccess(
+      res,
+      summary,
+      `Imported ${summary.inserted} new, updated ${summary.updated}, skipped ${summary.duplicatesSkipped} unchanged notice(s).`,
+      201
+    );
+  })
+);
+
+router.get(
+  '/tenders/detail/:id',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(res, tenderService.getTenderDetail(String(req.params.id)));
   })
 );
 
@@ -642,6 +806,8 @@ router.post(
   asyncHandler((req, res) => {
     const schema = z.object({
       tenderNumber: z.string().optional(),
+      ifbNumber: z.string().optional(),
+      tenderType: z.enum(['BOQ', 'SOR']).optional(),
       tenderName: z.string().min(2),
       organizationName: z.string().min(2),
       address: z.string().min(2),
@@ -652,6 +818,13 @@ router.post(
       bidSecurityStatus: z.enum(['Pending', 'Submitted', 'Released', 'Forfeited']),
       tenderResult: z.enum(['Pending', 'Win', 'Lose']),
       remarks: z.string().optional(),
+      province: z.string().optional(),
+      district: z.string().optional(),
+      municipality: z.string().optional(),
+      productCategory: z.string().optional(),
+      fiscalYear: z.string().optional(),
+      estimatedBudget: z.number().min(0).optional(),
+      sourceUrl: z.string().optional(),
       items: z
         .array(
           z.object({
@@ -670,6 +843,111 @@ router.post(
 );
 
 router.patch(
+  '/tenders/:id',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      tenderNumber: z.string().optional(),
+      ifbNumber: z.string().optional(),
+      tenderType: z.enum(['BOQ', 'SOR']).optional(),
+      tenderName: z.string().min(2),
+      organizationName: z.string().min(2),
+      address: z.string().min(2),
+      contactInfo: z.string().min(2),
+      province: z.string().nullable().optional(),
+      district: z.string().nullable().optional(),
+      municipality: z.string().nullable().optional(),
+      productCategory: z.string().nullable().optional(),
+      fiscalYear: z.string().nullable().optional(),
+      publicationDate: z.string().min(10),
+      submissionDeadline: z.string().min(10),
+      estimatedBudget: z.number().min(0).nullable().optional(),
+      bidSecurityAmount: z.number().min(0).optional(),
+      bidSecurityStatus: z.enum(['Pending', 'Submitted', 'Released', 'Forfeited']).optional(),
+      sourceUrl: z.string().nullable().optional(),
+      remarks: z.string().nullable().optional(),
+      items: z
+        .array(
+          z.object({
+            itemId: z.string().optional(),
+            itemName: z.string().min(1),
+            unitName: z.string().min(1),
+            quantity: z.number().positive(),
+            rate: z.number().min(0),
+          })
+        )
+        .optional(),
+    });
+    sendSuccess(
+      res,
+      tenderService.updateTender(String(req.params.id), schema.parse(req.body), req.user!),
+      'Tender updated successfully'
+    );
+  })
+);
+
+router.patch(
+  '/tenders/:id/bid-line',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      bidItemId: z.string().nullable().optional(),
+      bidItemName: z.string().max(300),
+      bidUnitName: z.string().max(50).default('PCS'),
+      bidQuantity: z.number().min(0),
+      bidRateExclVat: z.number().min(0),
+      bidStatus: z.enum(['Pending', 'Bided']).optional(),
+    });
+    sendSuccess(
+      res,
+      tenderService.saveTenderBidLine(String(req.params.id), schema.parse(req.body), req.user!),
+      'Bid item saved'
+    );
+  })
+);
+
+router.post(
+  '/tenders/:id/result-attachment',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  uploadMiddleware.single('file'),
+  asyncHandler((req, res) => {
+    if (!req.file) {
+      throw new BadRequestError('Please upload a PDF, JPEG, or PNG file.');
+    }
+    const allowedResultMimes = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+    if (!allowedResultMimes.has(req.file.mimetype)) {
+      fs.unlinkSync(req.file.path);
+      throw new BadRequestError('Only PDF, JPEG, or PNG files are allowed for result data source.');
+    }
+    sendSuccess(
+      res,
+      tenderService.attachTenderResultFile(String(req.params.id), req.file, req.user!),
+      'Result data source uploaded',
+      201
+    );
+  })
+);
+
+router.get(
+  '/tenders/:id/result-attachment',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const att = tenderService.getTenderResultAttachment(String(req.params.id));
+    const filePath = getUploadFilePath(att.storedName);
+    if (!fs.existsSync(filePath)) throw new NotFoundError('Result data source file missing on server');
+    const safeDownloadName = att.fileName.replace(/[\r\n"]/g, '_');
+    res.setHeader('Content-Type', att.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `inline; filename="${safeDownloadName}"`);
+    res.sendFile(filePath);
+  })
+);
+
+router.patch(
   '/tenders/:id/result',
   authenticate,
   requirePermission('TENDER_MANAGE'),
@@ -678,9 +956,153 @@ router.patch(
       tenderResult: z.enum(['Pending', 'Win', 'Lose']),
       bidSecurityStatus: z.enum(['Pending', 'Submitted', 'Released', 'Forfeited']).optional(),
       remarks: z.string().optional(),
+      winningBidder: z.string().optional(),
+      contractAwardAmount: z.number().min(0).nullable().optional(),
+      awardDate: z.string().optional(),
+      isPubliclyDisclosed: z.boolean().optional(),
+      lossReason: z.string().optional(),
+      evaluationSummary: z.string().optional(),
     });
     const parsed = schema.parse(req.body);
     sendSuccess(res, tenderService.updateTenderResult(String(req.params.id), parsed, req.user!), 'Tender result updated');
+  })
+);
+
+router.patch(
+  '/tenders/:id/eligibility',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      eligibilityStatus: z.enum([
+        'Potentially Eligible',
+        'Not Eligible',
+        'Manual Verification Required',
+        'Approved for Participation',
+        'Not Selected',
+      ]),
+      reviewNotes: z.string().optional(),
+      nonParticipationReason: z.string().optional(),
+    });
+    sendSuccess(
+      res,
+      tenderService.updateTenderEligibility(String(req.params.id), schema.parse(req.body), req.user!),
+      'Tender eligibility updated'
+    );
+  })
+);
+
+router.patch(
+  '/tenders/:id/bid',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      lifecycleStatus: z.enum([
+        'Published',
+        'Identified',
+        'Eligibility Review',
+        'Approved',
+        'Bid Preparation',
+        'Submitted',
+        'Under Evaluation',
+        'Won',
+        'Lost',
+        'Cancelled',
+      ]),
+      responsibleEmployeeId: z.string().nullable().optional(),
+      bidPrepStatus: z.enum(['Not Started', 'In Progress', 'Ready', 'Not Participating']).optional(),
+      bidSubmissionStatus: z.enum(['Pending', 'Submitted', 'Withdrawn', 'Not Participated']).optional(),
+      submissionDate: z.string().nullable().optional(),
+      quotedBidAmount: z.number().min(0).optional(),
+      bidSecurityAmount: z.number().min(0).optional(),
+      bidSecurityStatus: z.enum(['Pending', 'Submitted', 'Released', 'Forfeited']).optional(),
+      nonParticipationReason: z.string().nullable().optional(),
+      remarks: z.string().nullable().optional(),
+    });
+    sendSuccess(
+      res,
+      tenderService.updateTenderBid(String(req.params.id), schema.parse(req.body), req.user!),
+      'Bid & lifecycle updated'
+    );
+  })
+);
+
+router.post(
+  '/tenders/:id/amendments',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      amendmentNumber: z.string().optional(),
+      amendmentType: z.enum(['Deadline Extension', 'Corrigendum', 'Cancellation', 'Clarification', 'Other']),
+      newDeadline: z.string().optional(),
+      description: z.string().min(2),
+      publishedDate: z.string().optional(),
+      sourceUrl: z.string().optional(),
+    });
+    sendSuccess(
+      res,
+      tenderService.addTenderAmendment(String(req.params.id), schema.parse(req.body), req.user!),
+      'Amendment recorded',
+      201
+    );
+  })
+);
+
+router.post(
+  '/tenders/:id/documents',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  uploadMiddleware.single('file'),
+  asyncHandler((req, res) => {
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    if (!title) throw new BadRequestError('Document title is required.');
+    const docType = typeof req.body?.docType === 'string' ? req.body.docType.trim() : 'Attachment';
+    const sourceUrl = typeof req.body?.sourceUrl === 'string' ? req.body.sourceUrl.trim() : undefined;
+    const saved = tenderService.addTenderDocument(
+      String(req.params.id),
+      {
+        docType,
+        title,
+        sourceUrl,
+        fileName: req.file?.originalname,
+        storedName: req.file?.filename,
+        mimeType: req.file?.mimetype,
+        fileSize: req.file?.size,
+      },
+      req.user!
+    );
+    sendSuccess(res, saved, 'Document attached', 201);
+  })
+);
+
+router.get(
+  '/tenders/:id/documents/:docId/download',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const att = tenderService.getTenderDocumentAttachment(String(req.params.id), String(req.params.docId));
+    const filePath = getUploadFilePath(att.storedName);
+    if (!fs.existsSync(filePath)) throw new NotFoundError('Document file missing on server');
+    const safeDownloadName = att.fileName.replace(/[\r\n"]/g, '_');
+    res.setHeader('Content-Type', att.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `inline; filename="${safeDownloadName}"`);
+    res.sendFile(filePath);
+  })
+);
+
+router.delete(
+  '/tenders/:id/documents/:docId',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(
+      res,
+      tenderService.deleteTenderDocument(String(req.params.id), String(req.params.docId), req.user!),
+      'Document removed'
+    );
   })
 );
 
@@ -699,6 +1121,49 @@ router.patch(
   requirePermission('TENDER_MANAGE'),
   asyncHandler((req, res) => {
     sendSuccess(res, tenderService.updateTenderTracking(String(req.params.id), req.body, req.user!), 'Tender tracking updated');
+  })
+);
+
+router.post(
+  '/tender-tracking/:id/attachments/:milestone',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  uploadMiddleware.single('file'),
+  asyncHandler((req, res) => {
+    const milestoneSchema = z.enum(['loi', 'loa', 'pg', 'sample', 'dispatch']);
+    const milestone = milestoneSchema.parse(String(req.params.milestone));
+    if (!req.file) {
+      throw new BadRequestError('Please upload a PDF, JPEG, or PNG file.');
+    }
+    const allowedMimes = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+    if (!allowedMimes.has(req.file.mimetype)) {
+      fs.unlinkSync(req.file.path);
+      throw new BadRequestError('Only PDF, JPEG, or PNG attachments are allowed for tracking milestones.');
+    }
+    sendSuccess(
+      res,
+      tenderService.attachTrackingMilestoneFile(String(req.params.id), milestone, req.file, req.user!),
+      'Milestone attachment uploaded',
+      201
+    );
+  })
+);
+
+router.get(
+  '/tender-tracking/:id/attachments/:milestone',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const milestoneSchema = z.enum(['loi', 'loa', 'pg', 'sample', 'dispatch']);
+    const milestone = milestoneSchema.parse(String(req.params.milestone));
+    const att = tenderService.getTrackingMilestoneAttachment(String(req.params.id), milestone);
+    const filePath = getUploadFilePath(att.storedName);
+    if (!fs.existsSync(filePath)) throw new NotFoundError('Milestone attachment missing on server');
+    const safeDownloadName = att.fileName.replace(/[\r\n"]/g, '_');
+    res.setHeader('Content-Type', att.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `inline; filename="${safeDownloadName}"`);
+    res.sendFile(filePath);
   })
 );
 
@@ -1149,6 +1614,40 @@ router.post(
 );
 
 // ======================== REPORTS ========================
+
+router.get(
+  '/reports/tender-meta',
+  authenticate,
+  requirePermission('REPORT_VIEW'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, dashboardReportService.getTenderReportFilterOptions());
+  })
+);
+
+router.get(
+  '/reports/tender-suite/:type',
+  authenticate,
+  requirePermission('REPORT_VIEW'),
+  asyncHandler((req, res) => {
+    const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+    const data = dashboardReportService.generateTenderManagementReport(String(req.params.type), {
+      dateFrom: str(req.query.dateFrom),
+      dateTo: str(req.query.dateTo),
+      fiscalYear: str(req.query.fiscalYear),
+      month: str(req.query.month),
+      productCategory: str(req.query.productCategory),
+      tenderType: str(req.query.tenderType),
+      province: str(req.query.province),
+      district: str(req.query.district),
+      municipality: str(req.query.municipality),
+      organizationName: str(req.query.organizationName),
+      tenderStatus: str(req.query.tenderStatus),
+      eligibilityStatus: str(req.query.eligibilityStatus),
+      bidResult: str(req.query.bidResult),
+    });
+    sendSuccess(res, data);
+  })
+);
 
 router.get(
   '/reports/:type',

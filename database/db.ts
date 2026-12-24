@@ -277,6 +277,415 @@ function runMigrations(db: Database.Database): void {
       'Initial baseline exchange rate'
     );
   }
+
+  // ==================== TENDER MANAGEMENT & PPMO SYNC UPGRADE ====================
+  ensureColumn(db, 'tenders', 'source_type', "TEXT NOT NULL DEFAULT 'MANUAL'");
+  ensureColumn(db, 'tenders', 'govt_tender_id', 'TEXT');
+  ensureColumn(db, 'tenders', 'ifb_number', 'TEXT');
+  ensureColumn(db, 'tenders', 'tender_type', "TEXT NOT NULL DEFAULT 'BOQ'");
+  ensureColumn(db, 'tenders', 'lifecycle_status', "TEXT NOT NULL DEFAULT 'Identified'");
+  ensureColumn(db, 'tenders', 'province', 'TEXT');
+  ensureColumn(db, 'tenders', 'district', 'TEXT');
+  ensureColumn(db, 'tenders', 'municipality', 'TEXT');
+  ensureColumn(db, 'tenders', 'product_category', 'TEXT');
+  ensureColumn(db, 'tenders', 'fiscal_year', 'TEXT');
+  ensureColumn(db, 'tenders', 'estimated_budget', 'REAL');
+  ensureColumn(db, 'tenders', 'source_url', 'TEXT');
+  ensureColumn(db, 'tenders', 'is_cancelled', 'INTEGER NOT NULL DEFAULT 0');
+
+  db.exec(`
+    -- Official/imported government tender notices (kept separate from internal bids)
+    CREATE TABLE IF NOT EXISTS tender_govt_records (
+      id TEXT PRIMARY KEY,
+      govt_tender_id TEXT NOT NULL UNIQUE,
+      ifb_number TEXT,
+      title TEXT NOT NULL,
+      procuring_entity TEXT NOT NULL,
+      province TEXT,
+      district TEXT,
+      municipality TEXT,
+      address TEXT,
+      contact_info TEXT,
+      procurement_category TEXT,
+      product_category TEXT,
+      product_details TEXT,
+      required_documents_json TEXT,
+      publication_date TEXT,
+      submission_deadline TEXT,
+      estimated_budget REAL,
+      currency TEXT NOT NULL DEFAULT 'NPR',
+      fiscal_year TEXT,
+      source_url TEXT,
+      data_source TEXT NOT NULL DEFAULT 'MANUAL' CHECK (data_source IN ('PPMO_API', 'PPMO_FILE_IMPORT', 'MANUAL')),
+      notice_status TEXT NOT NULL DEFAULT 'Published' CHECK (notice_status IN ('Published', 'Amended', 'Cancelled', 'Closed', 'Awarded')),
+      raw_payload_json TEXT,
+      linked_tender_id TEXT REFERENCES tenders(id) ON DELETE SET NULL,
+      first_synced_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_synced_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_tender_govt_pub ON tender_govt_records(publication_date);
+    CREATE INDEX IF NOT EXISTS idx_tender_govt_deadline ON tender_govt_records(submission_deadline);
+    CREATE INDEX IF NOT EXISTS idx_tender_govt_geo ON tender_govt_records(province, district, municipality);
+    CREATE INDEX IF NOT EXISTS idx_tender_govt_cat ON tender_govt_records(product_category);
+    CREATE INDEX IF NOT EXISTS idx_tender_govt_status ON tender_govt_records(notice_status);
+
+    CREATE TABLE IF NOT EXISTS tender_documents (
+      id TEXT PRIMARY KEY,
+      tender_id TEXT NOT NULL REFERENCES tenders(id) ON DELETE CASCADE,
+      govt_tender_id TEXT,
+      doc_type TEXT NOT NULL DEFAULT 'Notice',
+      title TEXT NOT NULL,
+      source_url TEXT,
+      file_name TEXT,
+      stored_name TEXT,
+      mime_type TEXT,
+      file_size INTEGER,
+      uploaded_by TEXT REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_tender_docs_tender ON tender_documents(tender_id);
+
+    CREATE TABLE IF NOT EXISTS tender_amendments (
+      id TEXT PRIMARY KEY,
+      tender_id TEXT NOT NULL REFERENCES tenders(id) ON DELETE CASCADE,
+      govt_tender_id TEXT,
+      amendment_number TEXT NOT NULL,
+      amendment_type TEXT NOT NULL DEFAULT 'Corrigendum' CHECK (amendment_type IN ('Deadline Extension', 'Corrigendum', 'Cancellation', 'Clarification', 'Other')),
+      previous_deadline TEXT,
+      new_deadline TEXT,
+      description TEXT NOT NULL,
+      published_date TEXT,
+      source_url TEXT,
+      data_source TEXT NOT NULL DEFAULT 'MANUAL',
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_tender_amend_tender ON tender_amendments(tender_id);
+
+    CREATE TABLE IF NOT EXISTS tender_eligibility (
+      id TEXT PRIMARY KEY,
+      tender_id TEXT NOT NULL UNIQUE REFERENCES tenders(id) ON DELETE CASCADE,
+      matched_products_json TEXT NOT NULL DEFAULT '[]',
+      required_docs_json TEXT NOT NULL DEFAULT '[]',
+      matched_docs_json TEXT NOT NULL DEFAULT '[]',
+      missing_docs_json TEXT NOT NULL DEFAULT '[]',
+      auto_recommendation TEXT NOT NULL DEFAULT 'Manual Verification Required' CHECK (auto_recommendation IN ('Potentially Eligible', 'Not Eligible', 'Manual Verification Required')),
+      eligibility_status TEXT NOT NULL DEFAULT 'Manual Verification Required' CHECK (eligibility_status IN ('Potentially Eligible', 'Not Eligible', 'Manual Verification Required', 'Approved for Participation', 'Not Selected')),
+      confidence_note TEXT,
+      review_notes TEXT,
+      non_participation_reason TEXT,
+      reviewed_by TEXT REFERENCES users(id),
+      reviewed_by_name TEXT,
+      reviewed_at TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tender_bids (
+      id TEXT PRIMARY KEY,
+      tender_id TEXT NOT NULL UNIQUE REFERENCES tenders(id) ON DELETE CASCADE,
+      lifecycle_status TEXT NOT NULL DEFAULT 'Identified' CHECK (lifecycle_status IN ('Published', 'Identified', 'Eligibility Review', 'Approved', 'Bid Preparation', 'Submitted', 'Under Evaluation', 'Won', 'Lost', 'Cancelled')),
+      responsible_employee_id TEXT REFERENCES users(id),
+      responsible_employee_name TEXT,
+      bid_prep_status TEXT NOT NULL DEFAULT 'Not Started' CHECK (bid_prep_status IN ('Not Started', 'In Progress', 'Ready', 'Not Participating')),
+      bid_submission_status TEXT NOT NULL DEFAULT 'Pending' CHECK (bid_submission_status IN ('Pending', 'Submitted', 'Withdrawn', 'Not Participated')),
+      submission_date TEXT,
+      quoted_bid_amount REAL NOT NULL DEFAULT 0,
+      bid_security_amount REAL NOT NULL DEFAULT 0,
+      bid_security_status TEXT NOT NULL DEFAULT 'Pending' CHECK (bid_security_status IN ('Pending', 'Submitted', 'Released', 'Forfeited')),
+      non_participation_reason TEXT,
+      remarks TEXT,
+      updated_by TEXT REFERENCES users(id),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tender_results (
+      id TEXT PRIMARY KEY,
+      tender_id TEXT NOT NULL UNIQUE REFERENCES tenders(id) ON DELETE CASCADE,
+      result_status TEXT NOT NULL DEFAULT 'Pending' CHECK (result_status IN ('Pending', 'Under Evaluation', 'Won', 'Lost', 'Cancelled')),
+      winning_bidder TEXT,
+      contract_award_amount REAL,
+      award_date TEXT,
+      is_publicly_disclosed INTEGER NOT NULL DEFAULT 0,
+      data_source TEXT NOT NULL DEFAULT 'MANUAL' CHECK (data_source IN ('MANUAL', 'PPMO_API', 'PPMO_FILE_IMPORT')),
+      loss_reason TEXT,
+      evaluation_summary TEXT,
+      source_url TEXT,
+      updated_by TEXT REFERENCES users(id),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tender_sync_logs (
+      id TEXT PRIMARY KEY,
+      sync_type TEXT NOT NULL CHECK (sync_type IN ('TENDERS_AMENDMENTS', 'RESULTS', 'FILE_IMPORT', 'MANUAL')),
+      source_name TEXT NOT NULL,
+      source_url TEXT,
+      status TEXT NOT NULL CHECK (status IN ('SUCCESS', 'PARTIAL', 'FAILED', 'UNAVAILABLE', 'NOT_CONFIGURED')),
+      records_fetched INTEGER NOT NULL DEFAULT 0,
+      records_inserted INTEGER NOT NULL DEFAULT 0,
+      records_updated INTEGER NOT NULL DEFAULT 0,
+      duplicates_skipped INTEGER NOT NULL DEFAULT 0,
+      retry_count INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT,
+      started_at TEXT NOT NULL,
+      finished_at TEXT NOT NULL,
+      triggered_by TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_tender_sync_logs_time ON tender_sync_logs(started_at DESC);
+
+    CREATE TABLE IF NOT EXISTS tender_sync_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      ppmo_feed_url TEXT,
+      ppmo_results_url TEXT,
+      api_key_header_name TEXT NOT NULL DEFAULT 'Authorization',
+      authorized_feed_hosts TEXT NOT NULL DEFAULT 'bolpatra.gov.np,ppmo.gov.np',
+      tender_sync_interval_min INTEGER NOT NULL DEFAULT 15,
+      result_sync_interval_min INTEGER NOT NULL DEFAULT 60,
+      auto_sync_enabled INTEGER NOT NULL DEFAULT 0,
+      max_retries INTEGER NOT NULL DEFAULT 3,
+      last_tender_sync_at TEXT,
+      last_result_sync_at TEXT,
+      last_portal_status TEXT NOT NULL DEFAULT 'PUBLIC ACCESS / NOT CONFIGURED',
+      connector_mode TEXT NOT NULL DEFAULT 'AUTO',
+      updated_by TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tender_company_profile (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      company_name TEXT NOT NULL,
+      target_products_json TEXT NOT NULL,
+      documents_json TEXT NOT NULL,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  ensureColumn(db, 'tender_sync_settings', 'connector_mode', "TEXT NOT NULL DEFAULT 'AUTO'");
+  ensureColumn(db, 'tender_govt_records', 'tender_type', "TEXT NOT NULL DEFAULT 'BOQ'");
+  ensureColumn(db, 'tender_bids', 'bid_item_id', 'TEXT');
+  ensureColumn(db, 'tender_bids', 'bid_item_name', 'TEXT');
+  ensureColumn(db, 'tender_bids', 'bid_unit_name', 'TEXT');
+  ensureColumn(db, 'tender_bids', 'bid_quantity', 'REAL NOT NULL DEFAULT 0');
+  ensureColumn(db, 'tender_bids', 'bid_rate_excl_vat', 'REAL NOT NULL DEFAULT 0');
+  ensureColumn(db, 'tender_bids', 'bid_status', "TEXT NOT NULL DEFAULT 'Pending'");
+  ensureColumn(db, 'tender_results', 'data_source_file_name', 'TEXT');
+  ensureColumn(db, 'tender_results', 'data_source_stored_name', 'TEXT');
+  ensureColumn(db, 'tender_results', 'data_source_mime_type', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'item_category', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'loi_attachment_name', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'loi_attachment_stored', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'loi_attachment_mime', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'loa_attachment_name', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'loa_attachment_stored', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'loa_attachment_mime', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'pg_attachment_name', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'pg_attachment_stored', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'pg_attachment_mime', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'sample_attachment_name', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'sample_attachment_stored', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'sample_attachment_mime', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'dispatch_attachment_name', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'dispatch_attachment_stored', 'TEXT');
+  ensureColumn(db, 'tender_tracking', 'dispatch_attachment_mime', 'TEXT');
+
+  db.prepare(
+    `INSERT OR IGNORE INTO tender_sync_settings
+     (id, authorized_feed_hosts, tender_sync_interval_min, result_sync_interval_min, auto_sync_enabled, max_retries, last_portal_status, connector_mode)
+     VALUES (1, 'bolpatra.gov.np,ppmo.gov.np', 15, 60, 0, 3, 'PUBLIC ACCESS / NOT CONFIGURED', 'AUTO')`
+  ).run();
+  db.prepare(
+    `UPDATE tender_sync_settings
+     SET last_portal_status = 'PUBLIC ACCESS / NOT CONFIGURED'
+     WHERE id = 1 AND last_portal_status = 'Not Configured' AND (ppmo_feed_url IS NULL OR TRIM(ppmo_feed_url) = '')`
+  ).run();
+
+  const defaultProducts = JSON.stringify([
+    'Sanitary Pads',
+    'Surgical Gloves',
+    'Examination Gloves',
+    'Face Masks',
+    'Medical and Surgical Supplies',
+  ]);
+  const defaultDocs = JSON.stringify([
+    { key: 'company_registration', label: 'Company Registration Certificate', available: false, refNo: '', expiryDate: '', notes: 'OCR registration certificate' },
+    { key: 'pan_vat', label: 'PAN / VAT Registration Certificate', available: false, refNo: '', expiryDate: '', notes: '' },
+    { key: 'tax_clearance', label: 'Tax Clearance Certificate', available: false, refNo: '', expiryDate: '', notes: 'Latest fiscal year tax clearance' },
+    { key: 'industry_registration', label: 'Department of Industry / Cottage Registration', available: false, refNo: '', expiryDate: '', notes: '' },
+    { key: 'product_certification', label: 'Product Quality Certification (ISO / CE / NS)', available: false, refNo: '', expiryDate: '', notes: '' },
+    { key: 'dda_gmp', label: 'DDA / GMP Healthcare Compliance', available: false, refNo: '', expiryDate: '', notes: 'Where required for medical/surgical items' },
+    { key: 'manufacturer_auth', label: 'Manufacturer Authorization / Self-Declaration', available: false, refNo: '', expiryDate: '', notes: '' },
+    { key: 'bid_security_line', label: 'Bank Credit / Bid Security Facility', available: false, refNo: '', expiryDate: '', notes: '' },
+  ]);
+  db.prepare(
+    `INSERT OR IGNORE INTO tender_company_profile (id, company_name, target_products_json, documents_json)
+     VALUES (1, 'Birat Healthcare Industries Pvt. Ltd.', ?, ?)`
+  ).run(defaultProducts, defaultDocs);
+
+  // Backfill companion rows for pre-existing tenders so existing records appear in all reports & lifecycle views
+  const existingTenders = db
+    .prepare(
+      `SELECT id, tender_number, tender_name, publication_date, bid_security_amount, bid_security_status, tender_result, remarks
+       FROM tenders`
+    )
+    .all() as Array<{
+      id: string;
+      tender_number: string;
+      tender_name: string;
+      publication_date: string;
+      bid_security_amount: number;
+      bid_security_status: string;
+      tender_result: string;
+      remarks: string | null;
+    }>;
+
+  const insertEligBackfill = db.prepare(
+    `INSERT OR IGNORE INTO tender_eligibility
+     (id, tender_id, matched_products_json, required_docs_json, matched_docs_json, missing_docs_json, auto_recommendation, eligibility_status, confidence_note)
+     VALUES (?, ?, '[]', '[]', '[]', '[]', 'Manual Verification Required', ?, 'Pre-existing ERP tender record — please review eligibility details.')`
+  );
+  const insertBidBackfill = db.prepare(
+    `INSERT OR IGNORE INTO tender_bids
+     (id, tender_id, lifecycle_status, bid_prep_status, bid_submission_status, quoted_bid_amount, bid_security_amount, bid_security_status, remarks)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const insertResBackfill = db.prepare(
+    `INSERT OR IGNORE INTO tender_results
+     (id, tender_id, result_status, is_publicly_disclosed, data_source)
+     VALUES (?, ?, ?, 0, 'MANUAL')`
+  );
+  const sumItemsStmt = db.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM tender_items WHERE tender_id = ?');
+
+  for (const t of existingTenders) {
+    const itemSum = sumItemsStmt.get(t.id) as { total: number };
+    const lifecycle =
+      t.tender_result === 'Win'
+        ? 'Won'
+        : t.tender_result === 'Lose'
+          ? 'Lost'
+          : t.bid_security_status === 'Submitted'
+            ? 'Submitted'
+            : 'Identified';
+    const eligStatus = t.tender_result === 'Win' || t.tender_result === 'Lose' ? 'Approved for Participation' : 'Manual Verification Required';
+    const prepStatus = t.tender_result === 'Win' || t.tender_result === 'Lose' || t.bid_security_status === 'Submitted' ? 'Ready' : 'Not Started';
+    const subStatus = t.tender_result === 'Win' || t.tender_result === 'Lose' || t.bid_security_status === 'Submitted' ? 'Submitted' : 'Pending';
+    const resStatus = t.tender_result === 'Win' ? 'Won' : t.tender_result === 'Lose' ? 'Lost' : 'Pending';
+
+    insertEligBackfill.run(`elg-${t.id}`, t.id, eligStatus);
+    insertBidBackfill.run(
+      `bid-${t.id}`,
+      t.id,
+      lifecycle,
+      prepStatus,
+      subStatus,
+      Number(itemSum?.total || 0),
+      Number(t.bid_security_amount || 0),
+      t.bid_security_status || 'Pending',
+      t.remarks || null
+    );
+    insertResBackfill.run(`res-${t.id}`, t.id, resStatus);
+    db.prepare(
+      `UPDATE tenders SET lifecycle_status = ? WHERE id = ? AND (lifecycle_status IS NULL OR lifecycle_status = 'Identified')`
+    ).run(lifecycle, t.id);
+
+    // Backfill strict item category, IFB number, bid line item, and tracking category idempotently
+    const itemRows = db
+      .prepare('SELECT item_id, item_name, unit_name, quantity, rate, amount FROM tender_items WHERE tender_id = ?')
+      .all(t.id) as Array<{
+        item_id: string | null;
+        item_name: string;
+        unit_name: string;
+        quantity: number;
+        rate: number;
+        amount: number;
+      }>;
+    const itemNamesText = itemRows.map((i) => i.item_name).join(' ');
+    const detectedCategory = detectTenderItemCategory(`${t.tender_name} ${itemNamesText} ${t.remarks || ''}`);
+    db.prepare(
+      `UPDATE tenders SET
+        product_category = COALESCE(NULLIF(TRIM(product_category), ''), ?),
+        ifb_number = COALESCE(NULLIF(TRIM(ifb_number), ''), COALESCE(NULLIF(TRIM(govt_tender_id), ''), tender_number)),
+        tender_type = COALESCE(NULLIF(TRIM(tender_type), ''), 'BOQ')
+       WHERE id = ?`
+    ).run(detectedCategory, t.id);
+
+    if (itemRows.length > 0) {
+      const first = itemRows[0];
+      const totalQty = itemRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
+      const totalAmt = Number(itemSum?.total || 0);
+      const avgRate = totalQty > 0 ? Number((totalAmt / totalQty).toFixed(4)) : Number(first.rate || 0);
+      const inferredBidStatus = totalQty > 0 && avgRate > 0 && (t.tender_result !== 'Pending' || t.bid_security_status === 'Submitted') ? 'Bided' : 'Pending';
+      db.prepare(
+        `UPDATE tender_bids SET
+          bid_item_id = COALESCE(NULLIF(TRIM(bid_item_id), ''), ?),
+          bid_item_name = COALESCE(NULLIF(TRIM(bid_item_name), ''), ?),
+          bid_unit_name = COALESCE(NULLIF(TRIM(bid_unit_name), ''), ?),
+          bid_quantity = CASE WHEN bid_quantity IS NULL OR bid_quantity = 0 THEN ? ELSE bid_quantity END,
+          bid_rate_excl_vat = CASE WHEN bid_rate_excl_vat IS NULL OR bid_rate_excl_vat = 0 THEN ? ELSE bid_rate_excl_vat END,
+          bid_status = CASE WHEN bid_status IS NULL OR (bid_status = 'Pending' AND ? = 'Bided') THEN ? ELSE bid_status END
+         WHERE tender_id = ?`
+      ).run(first.item_id || null, itemRows.map((i) => i.item_name).join(', '), first.unit_name || 'PCS', totalQty, avgRate, inferredBidStatus, inferredBidStatus, t.id);
+    }
+  }
+
+  // Backfill item_category on existing tender_tracking rows
+  const trackingRows = db
+    .prepare(
+      `SELECT tt.id, tt.tender_name, tt.item_name, t.product_category
+       FROM tender_tracking tt
+       LEFT JOIN tenders t ON t.id = tt.tender_id
+       WHERE tt.item_category IS NULL OR TRIM(tt.item_category) = ''`
+    )
+    .all() as Array<{ id: string; tender_name: string; item_name: string; product_category: string | null }>;
+  for (const tr of trackingRows) {
+    const cat =
+      tr.product_category && TENDER_ITEM_CATEGORIES.includes(tr.product_category as TenderItemCategory)
+        ? tr.product_category
+        : detectTenderItemCategory(`${tr.tender_name} ${tr.item_name}`);
+    db.prepare('UPDATE tender_tracking SET item_category = ? WHERE id = ?').run(cat, tr.id);
+  }
+}
+
+export const TENDER_ITEM_CATEGORIES = [
+  'Sanitary Pads',
+  'Diapers',
+  'Gloves and Surgical',
+  'Others',
+] as const;
+
+export type TenderItemCategory = (typeof TENDER_ITEM_CATEGORIES)[number];
+
+/**
+ * Classifies a tender into one of the four standardized categories:
+ * - Diapers (any diaper / nappy items)
+ * - Sanitary Pads (any sanitary pad / napkin / menstrual pad items, excluding non-hygiene pads)
+ * - Gloves and Surgical (any gloves items)
+ * - Others (everything else: syringes, IV sets, construction, equipment, etc.)
+ */
+export function detectTenderItemCategory(text?: string | null): TenderItemCategory {
+  const raw = String(text || '').toLowerCase();
+  if (!raw.trim()) return 'Others';
+
+  if (/\b(diapers?|nappies|nappy)\b/i.test(raw)) {
+    return 'Diapers';
+  }
+  const withoutNonHygienePads = raw.replace(
+    /\b(mouse|brake|writing|note|launch|foot|heating|ink|cooling|scratch|shoulder|knee|elbow|drawing|sketch|crash|heli|touch|key|track|desk|landing)\s*pads?\b/gi,
+    ''
+  );
+  if (/\b(sanitary\s*pads?|sanitary\s*napkins?|menstrual\s*pads?|maternity\s*pads?|panty\s*liners?|pads?)\b/i.test(withoutNonHygienePads)) {
+    return 'Sanitary Pads';
+  }
+  if (/\b(gloves?|nitrile|surgical\s*gloves?|examination\s*gloves?|latex\s*exam)\b/i.test(raw)) {
+    return 'Gloves and Surgical';
+  }
+  return 'Others';
+}
+
+export function normalizeTenderType(val?: string | null): 'BOQ' | 'SOR' {
+  const s = String(val || '').trim().toUpperCase();
+  if (s === 'SOR' || s.includes('SCHEDULE OF RATE') || s.includes('RATE CONTRACT')) return 'SOR';
+  return 'BOQ';
 }
 
 export function withTransaction<T>(fn: (db: Database.Database) => T): T {

@@ -5,10 +5,12 @@ import { createServer as createViteServer } from 'vite';
 import { createBackendApp } from './backend/src/app.ts';
 import { env } from './backend/src/config/env.ts';
 import { getDb } from './database/db.ts';
+import { startPpmoSyncScheduler } from './backend/src/service/ppmoSyncService.ts';
 
 async function bootstrap() {
   // Initialize relational database & safe idempotent seed before accepting traffic
   getDb();
+  startPpmoSyncScheduler();
 
   const app = createBackendApp();
 

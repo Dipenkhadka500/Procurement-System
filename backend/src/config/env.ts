@@ -73,12 +73,40 @@ export function getJwtSecret(): string {
   }
 }
 
+/**
+ * Resolves an optional official PPMO / e-GP API key from deployment environment secrets.
+ * Always returns null when unset or containing a placeholder string so Yantra ERP
+ * never requires PPMO credentials to start, run, or serve any module.
+ */
+export function getPpmoApiKey(): string | null {
+  const raw = process.env.PPMO_API_KEY?.trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (
+    lower.startsWith('my_') ||
+    lower.startsWith('change') ||
+    lower.includes('placeholder') ||
+    lower.includes('dummy') ||
+    lower.includes('example') ||
+    lower === 'your_api_key' ||
+    lower === 'none' ||
+    lower === 'null'
+  ) {
+    return null;
+  }
+  return raw;
+}
+
 export const env = {
   port: Number(process.env.PORT || 3000),
   get jwtSecret(): string {
     return getJwtSecret();
   },
+  get ppmoApiKey(): string | null {
+    return getPpmoApiKey();
+  },
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   uploadDir: process.env.UPLOAD_DIR || defaultUploadDir,
   nodeEnv: process.env.NODE_ENV || 'development',
 };
+
