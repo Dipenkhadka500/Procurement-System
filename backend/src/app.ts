@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import zlib from 'node:zlib';
 import apiRoutes from './routes/apiRoutes.ts';
 import { errorHandler } from './exception/AppError.ts';
 
@@ -61,30 +62,76 @@ function isAllowedOrigin(origin: string | undefined, hostHeader: string | undefi
   return false;
 }
 
+const GZIP_MIN_BYTES = 1024;
+
+function jsonGzipMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+): void {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (!/\bgzip\b/i.test(acceptEncoding) || req.method === 'HEAD') {
+    next();
+    return;
+  }
+
+  const originalJson = res.json.bind(res);
+  res.json = ((body: unknown) => {
+    if (res.headersSent || res.getHeader('Content-Encoding')) {
+      return originalJson(body);
+    }
+
+    let serialized: Buffer;
+    try {
+      serialized = Buffer.from(JSON.stringify(body), 'utf8');
+    } catch {
+      return originalJson(body);
+    }
+
+    if (serialized.length < GZIP_MIN_BYTES) {
+      return originalJson(body);
+    }
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.vary('Accept-Encoding');
+
+    zlib.gzip(serialized, { level: 5 }, (err, compressed) => {
+      if (res.headersSent) return;
+      if (err) {
+        res.end(serialized);
+        return;
+      }
+      res.setHeader('Content-Encoding', 'gzip');
+      res.removeHeader('Content-Length');
+      res.end(compressed);
+    });
+    return res;
+  }) as express.Response['json'];
+
+  next();
+}
+
 export function createBackendApp() {
   const app = express();
   app.set('trust proxy', 1);
 
-  app.use((req, res, next) => {
-    const forwardedHost =
-      typeof req.headers['x-forwarded-host'] === 'string'
-        ? req.headers['x-forwarded-host']
-        : undefined;
-    const host = [forwardedHost, req.headers.host].filter(Boolean).join(',');
+  app.use(
+    cors((req, callback) => {
+      const forwardedHost =
+        typeof req.headers['x-forwarded-host'] === 'string'
+          ? req.headers['x-forwarded-host']
+          : undefined;
+      const host = [forwardedHost, req.headers.host].filter(Boolean).join(',');
+      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
 
-    cors({
-      origin: (origin, callback) => {
-        if (isAllowedOrigin(origin, host)) {
-          callback(null, true);
-        } else {
-          callback(null, false);
-        }
-      },
-      credentials: false,
-      allowedHeaders: ['Content-Type', 'Authorization'],
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    })(req, res, next);
-  });
+      callback(null, {
+        origin: isAllowedOrigin(origin, host),
+        credentials: false,
+        allowedHeaders: ['Content-Type', 'Authorization'],
+        methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      });
+    })
+  );
 
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
@@ -96,6 +143,7 @@ export function createBackendApp() {
     next();
   });
 
+  app.use('/api', jsonGzipMiddleware);
   app.use('/api', apiRoutes);
   app.use(errorHandler);
 

@@ -37,6 +37,10 @@ interface UserRow {
   roleCodes: string[];
   is_active: number;
   last_login_at?: string;
+  totp_enabled?: number;
+  totp_period?: number;
+  totp_verified_at?: string | null;
+  backup_codes_remaining?: number;
 }
 
 interface RoleRow {
@@ -154,6 +158,8 @@ export const UsersAdminPage: React.FC = () => {
 
   // Role Create / Edit Modal
   const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const [reset2faTarget, setReset2faTarget] = useState<UserRow | null>(null);
+  const [resetting2fa, setResetting2fa] = useState(false);
   const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
   const [editingRoleCode, setEditingRoleCode] = useState<string>('');
   const [roleForm, setRoleForm] = useState({
@@ -320,6 +326,24 @@ export const UsersAdminPage: React.FC = () => {
       isActive: u.is_active === 1,
     });
     setUserModalOpen(true);
+  };
+
+  const handleConfirmReset2fa = async () => {
+    if (!reset2faTarget) return;
+    setResetting2fa(true);
+    try {
+      await apiPost(`/users/${reset2faTarget.id}/reset-2fa`);
+      notifySuccess(
+        'Authenticator Reset',
+        `${reset2faTarget.username} will scan a new QR code on next sign-in.`
+      );
+      setReset2faTarget(null);
+      await loadData();
+    } catch (err) {
+      notifyError('Reset 2FA failed', err instanceof Error ? err.message : '');
+    } finally {
+      setResetting2fa(false);
+    }
   };
 
   const toggleUserRoleSelection = (roleId: string) => {
@@ -592,6 +616,25 @@ export const UsersAdminPage: React.FC = () => {
       render: (u) => <span className="text-xs text-slate-600 dark:text-[#e2ebe6]">{u.department_name || '—'}</span>,
     },
     {
+      key: 'totp',
+      header: 'Authenticator (2FA)',
+      render: (u) =>
+        u.totp_enabled === 1 ? (
+          <div className="text-xs">
+            <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300">
+              Active ({u.totp_period === 60 ? '60s' : '30s'})
+            </span>
+            <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-[#d5e3dc]">
+              {u.backup_codes_remaining ?? 0} backup code(s) left
+            </span>
+          </div>
+        ) : (
+          <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+            Setup on login
+          </span>
+        ),
+    },
+    {
       key: 'status',
       header: 'Status',
       render: (u) => <StatusBadge status={u.is_active === 1 ? 'Approved' : 'Cancelled'} />,
@@ -609,6 +652,15 @@ export const UsersAdminPage: React.FC = () => {
           >
             <Edit2 className="h-3 w-3" /> Edit / Access
           </button>
+          {u.totp_enabled === 1 && (
+            <button
+              type="button"
+              onClick={() => setReset2faTarget(u)}
+              className="rounded border border-amber-200 bg-amber-50/60 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              Reset 2FA
+            </button>
+          )}
           <button
             type="button"
             disabled={u.id === currentUser?.id}
@@ -1497,6 +1549,41 @@ export const UsersAdminPage: React.FC = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(reset2faTarget)}
+        onClose={() => !resetting2fa && setReset2faTarget(null)}
+        title="Reset Authenticator App (2FA)"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 dark:text-[#e2ebe6]">
+            Reset two-step verification for{' '}
+            <span className="font-mono font-semibold text-slate-900 dark:text-white">
+              {reset2faTarget?.username}
+            </span>{' '}
+            ({reset2faTarget?.full_name})? Their current authenticator key and backup codes will be
+            cleared, and they will set up a new authenticator app on next sign-in.
+          </p>
+          <div className="flex justify-end gap-2.5">
+            <button
+              type="button"
+              disabled={resetting2fa}
+              onClick={() => setReset2faTarget(null)}
+              className="rounded-lg border border-[#d8e2dc] px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-[#1f4236] dark:text-[#f1f5f3]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={resetting2fa}
+              onClick={handleConfirmReset2fa}
+              className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+            >
+              {resetting2fa ? 'Resetting...' : 'Confirm Reset 2FA'}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

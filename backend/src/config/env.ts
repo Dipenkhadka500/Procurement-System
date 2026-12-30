@@ -102,6 +102,9 @@ export const env = {
   get jwtSecret(): string {
     return getJwtSecret();
   },
+  get totpEncryptionKey(): string {
+    return process.env.TOTP_ENCRYPTION_KEY?.trim() || '';
+  },
   get ppmoApiKey(): string | null {
     return getPpmoApiKey();
   },

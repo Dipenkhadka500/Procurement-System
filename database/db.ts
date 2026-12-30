@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'url';
 import { seedInitialData } from './seed/seedData.ts';
 
@@ -29,11 +30,17 @@ export function getDb(): Database.Database {
 
   const db = new Database(dbFilePath);
   db.pragma('journal_mode = WAL');
+  db.pragma('synchronous = NORMAL');
   db.pragma('foreign_keys = ON');
-  db.pragma('busy_timeout = 5000');
+  db.pragma('busy_timeout = 15000');
+  db.pragma('cache_size = -64000');
+  db.pragma('temp_store = MEMORY');
+  db.pragma('mmap_size = 268435456');
+  db.pragma('wal_autocheckpoint = 1000');
 
   runMigrations(db);
   seedInitialData(db);
+  ensureMinimumUsers(db);
 
   dbInstance = db;
   return db;
@@ -80,6 +87,26 @@ function runMigrations(db: Database.Database): void {
   ensureColumn(db, 'bom_items', 'overhead_per_unit', 'REAL NOT NULL DEFAULT 0');
   ensureColumn(db, 'bom_items', 'actual_qty', 'REAL');
   ensureColumn(db, 'shipments', 'freight_quotation_id', 'TEXT');
+  ensureColumn(db, 'users', 'totp_enabled', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(db, 'users', 'totp_secret_enc', 'TEXT');
+  ensureColumn(db, 'users', 'totp_pending_secret_enc', 'TEXT');
+  ensureColumn(db, 'users', 'totp_period', 'INTEGER NOT NULL DEFAULT 30');
+  ensureColumn(db, 'users', 'totp_pending_period', 'INTEGER NOT NULL DEFAULT 30');
+  ensureColumn(db, 'users', 'totp_last_used_step', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(db, 'users', 'totp_failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(db, 'users', 'totp_locked_until', 'TEXT');
+  ensureColumn(db, 'users', 'totp_verified_at', 'TEXT');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS user_backup_codes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      code_hash TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_backup_codes_user ON user_backup_codes(user_id);
+  `);
 
   // Freight Forwarder Quotations (after LC/TT Payment, before Import Shipments)
   db.exec(`
@@ -972,6 +999,22 @@ function runMigrations(db: Database.Database): void {
         : detectTenderItemCategory(`${tr.tender_name} ${tr.item_name}`);
     db.prepare('UPDATE tender_tracking SET item_category = ? WHERE id = ?').run(cat, tr.id);
   }
+
+  // Hot-path indexes for fast concurrent reads (dashboard, auth, ledger, PO, tenders)
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_user_roles_user ON user_roles(user_id);
+    CREATE INDEX IF NOT EXISTS idx_role_permissions_role ON role_permissions(role_id);
+    CREATE INDEX IF NOT EXISTS idx_po_date_status ON purchase_orders(po_date, status);
+    CREATE INDEX IF NOT EXISTS idx_po_items_po ON purchase_order_items(po_id);
+    CREATE INDEX IF NOT EXISTS idx_prod_orders_status_date ON production_orders(status, planned_date);
+    CREATE INDEX IF NOT EXISTS idx_prod_receipts_date ON production_receipts(receipt_date);
+    CREATE INDEX IF NOT EXISTS idx_inv_txns_date_created ON inventory_transactions(txn_date DESC, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_inv_balances_item ON inventory_balances(item_id);
+    CREATE INDEX IF NOT EXISTS idx_tenders_pub_date ON tenders(publication_date);
+    CREATE INDEX IF NOT EXISTS idx_tender_items_tender ON tender_items(tender_id);
+    CREATE INDEX IF NOT EXISTS idx_dispatch_status_date ON dispatch(status, dispatch_date);
+    CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(payment_date);
+  `);
 }
 
 export const TENDER_ITEM_CATEGORIES = [
@@ -1020,4 +1063,81 @@ export function withTransaction<T>(fn: (db: Database.Database) => T): T {
   const db = getDb();
   const tx = db.transaction(() => fn(db));
   return tx.immediate();
+}
+
+function ensureMinimumUsers(db: Database.Database): void {
+  const additionalUsers = [
+    {
+      id: 'usr-seed-tender',
+      username: 'tender',
+      email: 'tender@dipensystem.com',
+      fullName: 'Bikash Karki',
+      deptCode: 'DEPT-PROC',
+      roleCode: 'PROCUREMENT_OFFICER',
+      phone: '+977-9801000006',
+    },
+    {
+      id: 'usr-seed-inventory',
+      username: 'inventory',
+      email: 'inventory@dipensystem.com',
+      fullName: 'Sunita Pokharel',
+      deptCode: 'DEPT-STORE',
+      roleCode: 'STORE_OFFICER',
+      phone: '+977-9801000007',
+    },
+    {
+      id: 'usr-seed-qc',
+      username: 'qc',
+      email: 'qc@dipensystem.com',
+      fullName: 'Dr. Meera Dahal',
+      deptCode: 'DEPT-PROD',
+      roleCode: 'PRODUCTION_OFFICER',
+      phone: '+977-9801000008',
+    },
+    {
+      id: 'usr-seed-logistics',
+      username: 'logistics',
+      email: 'logistics@dipensystem.com',
+      fullName: 'Rajesh Mandal',
+      deptCode: 'DEPT-DISP',
+      roleCode: 'DISPATCH_OFFICER',
+      phone: '+977-9801000009',
+    },
+    {
+      id: 'usr-seed-manager',
+      username: 'manager',
+      email: 'manager@dipensystem.com',
+      fullName: 'Kabita Bhattarai',
+      deptCode: 'DEPT-EXEC',
+      roleCode: 'SUPER_ADMIN',
+      phone: '+977-9801000010',
+    },
+  ];
+
+  const tx = db.transaction(() => {
+    const existingCount = (db.prepare('SELECT COUNT(*) AS cnt FROM users').get() as { cnt: number }).cnt;
+    if (existingCount >= 10) return;
+
+    const findUser = db.prepare('SELECT id FROM users WHERE id = ? OR username = ? OR email = ?');
+    const findDept = db.prepare('SELECT id FROM departments WHERE code = ? LIMIT 1');
+    const findRole = db.prepare('SELECT id FROM roles WHERE code = ? LIMIT 1');
+    const insertUser = db.prepare(
+      'INSERT INTO users (id, username, email, full_name, password_hash, department_id, phone) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    );
+    const insertUserRole = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
+    let cachedHash: string | null = null;
+
+    for (const u of additionalUsers) {
+      if (findUser.get(u.id, u.username, u.email)) continue;
+      const roleRow = findRole.get(u.roleCode) as { id: string } | undefined;
+      if (!roleRow) continue;
+      const deptRow = findDept.get(u.deptCode) as { id: string } | undefined;
+      if (!cachedHash) {
+        cachedHash = bcrypt.hashSync('Dipen@2026', 10);
+      }
+      insertUser.run(u.id, u.username, u.email, u.fullName, cachedHash, deptRow?.id || null, u.phone);
+      insertUserRole.run(u.id, roleRow.id);
+    }
+  });
+  tx();
 }

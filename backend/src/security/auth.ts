@@ -12,7 +12,11 @@ export interface AuthUser {
   roles: string[];
   roleNames: string[];
   permissions: string[];
+  totpEnabled: boolean;
+  totpPeriod: number;
 }
+
+export type ChallengePurpose = 'TOTP_VERIFY' | 'TOTP_SETUP';
 
 declare global {
   namespace Express {
@@ -23,16 +27,65 @@ declare global {
 }
 
 export function signToken(userId: string, username: string): string {
-  return jwt.sign({ sub: userId, username }, env.jwtSecret, {
+  return jwt.sign({ sub: userId, username, typ: 'access' }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn as jwt.SignOptions['expiresIn'],
   });
+}
+
+export function signChallengeToken(userId: string, username: string, purpose: ChallengePurpose): string {
+  return jwt.sign({ sub: userId, username, typ: '2fa_challenge', purpose }, env.jwtSecret, {
+    expiresIn: '10m',
+  });
+}
+
+export function verifyChallengeToken(
+  token: string,
+  allowedPurposes?: ChallengePurpose[]
+): { userId: string; username: string; purpose: ChallengePurpose } {
+  try {
+    const decoded = jwt.verify(token, env.jwtSecret, { clockTolerance: 120 }) as {
+      sub?: string;
+      username?: string;
+      typ?: string;
+      purpose?: ChallengePurpose;
+    };
+    if (decoded.typ !== '2fa_challenge' || !decoded.sub || !decoded.purpose) {
+      throw new UnauthorizedError('Invalid verification session. Please sign in again.');
+    }
+    if (allowedPurposes && !allowedPurposes.includes(decoded.purpose)) {
+      throw new UnauthorizedError('Verification session does not permit this action. Please sign in again.');
+    }
+    return {
+      userId: decoded.sub,
+      username: decoded.username || '',
+      purpose: decoded.purpose,
+    };
+  } catch (err) {
+    if (err instanceof UnauthorizedError) throw err;
+    if (err instanceof jwt.TokenExpiredError) {
+      throw new UnauthorizedError('Verification session expired. Please enter your password again.');
+    }
+    throw new UnauthorizedError('Invalid verification session. Please sign in again.');
+  }
 }
 
 export function loadAuthUser(userId: string): AuthUser | null {
   const db = getDb();
   const userRow = db
-    .prepare('SELECT id, username, email, full_name, is_active FROM users WHERE id = ?')
-    .get(userId) as { id: string; username: string; email: string; full_name: string; is_active: number } | undefined;
+    .prepare(
+      'SELECT id, username, email, full_name, is_active, COALESCE(totp_enabled, 0) AS totp_enabled, COALESCE(totp_period, 30) AS totp_period FROM users WHERE id = ?'
+    )
+    .get(userId) as
+    | {
+        id: string;
+        username: string;
+        email: string;
+        full_name: string;
+        is_active: number;
+        totp_enabled: number;
+        totp_period: number;
+      }
+    | undefined;
 
   if (!userRow || userRow.is_active !== 1) {
     return null;
@@ -63,6 +116,8 @@ export function loadAuthUser(userId: string): AuthUser | null {
     roles: roleRows.map((r) => r.code),
     roleNames: roleRows.map((r) => r.name),
     permissions: permRows.map((p) => p.code),
+    totpEnabled: userRow.totp_enabled === 1,
+    totpPeriod: userRow.totp_period === 60 ? 60 : 30,
   };
 }
 
@@ -80,7 +135,12 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
     const decoded = jwt.verify(token, env.jwtSecret, { clockTolerance: 120 }) as {
       sub: string;
       username?: string;
+      typ?: string;
     };
+    if (decoded.typ && decoded.typ !== 'access') {
+      next(new UnauthorizedError('Complete authenticator verification to continue.'));
+      return;
+    }
     const authUser = loadAuthUser(decoded.sub);
     if (!authUser) {
       next(new UnauthorizedError('User account is disabled or no longer exists'));

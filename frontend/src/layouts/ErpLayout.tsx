@@ -88,7 +88,7 @@ export const ErpLayout: React.FC = () => {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
+    const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -103,7 +103,6 @@ export const ErpLayout: React.FC = () => {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
     hour12: true,
   });
 
@@ -116,7 +115,7 @@ export const ErpLayout: React.FC = () => {
         if (visibleItems.length === 0) return null;
         return (
           <div key={group.title}>
-            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-emerald-200/55">
+            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-white/60">
               {group.title}
             </p>
             <div className="space-y-0.5">
@@ -128,10 +127,10 @@ export const ErpLayout: React.FC = () => {
                     to={item.to}
                     onClick={() => setSidebarOpen(false)}
                     className={({ isActive }) =>
-                      `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                      `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors whitespace-nowrap ${
                         isActive
-                          ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/35'
-                          : 'text-emerald-50/75 hover:bg-white/6 hover:text-white'
+                          ? 'bg-white/14 text-white'
+                          : 'text-white/75 hover:bg-white/8 hover:text-white'
                       }`
                     }
                   >
@@ -148,9 +147,9 @@ export const ErpLayout: React.FC = () => {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#f4f7f5] text-[#0f241d] dark:bg-[#081410] dark:text-white">
-      {/* Desktop Deep Forest Green Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-gradient-to-b from-[#091e17] via-[#0d2b22] to-[#0a231b] text-emerald-50 lg:flex dark:border-r dark:border-[#1a382d]">
+    <div className="flex min-h-screen bg-[#f5f7fa] text-[#0f172a] dark:bg-[#07111f] dark:text-white">
+      {/* Desktop Logo Navy Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col bg-[#08244b] text-white lg:flex dark:border-r dark:border-[#16345c]">
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 shadow-sm">
             <img
@@ -161,10 +160,10 @@ export const ErpLayout: React.FC = () => {
             />
           </div>
           <div className="min-w-0">
-            <span className="font-brand block bg-gradient-to-r from-white via-emerald-100 to-emerald-300 bg-clip-text text-[22px] leading-none text-transparent whitespace-nowrap">
+            <span className="font-brand block text-[22px] font-semibold leading-none text-white whitespace-nowrap">
               Yantra
             </span>
-            <span className="mt-1 block text-[10.5px] font-medium tracking-wide text-emerald-300/85 whitespace-nowrap">
+            <span className="mt-1 block text-xs font-normal text-white/75 whitespace-nowrap">
               Manufacturing ERP
             </span>
           </div>
@@ -173,12 +172,12 @@ export const ErpLayout: React.FC = () => {
         <div className="border-t border-white/10 p-3.5">
           <div className="mb-2.5 px-2">
             <p className="truncate text-xs font-semibold text-white">{user?.fullName}</p>
-            <p className="truncate text-[11px] text-emerald-300/90">{user?.roleNames.join(', ')}</p>
+            <p className="truncate text-[11px] text-white/75">{user?.roleNames.join(', ')}</p>
           </div>
           <button
             type="button"
             onClick={() => logout()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/6 px-3 py-2 text-xs font-medium text-emerald-50/90 transition-colors hover:bg-white/12 hover:text-white"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/8 px-3 py-2 text-xs font-semibold text-white/90 transition-colors hover:bg-white/16 hover:text-white"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out</span>
@@ -189,8 +188,8 @@ export const ErpLayout: React.FC = () => {
       {/* Mobile Drawer Sidebar */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-[#091e17]/65 backdrop-blur-[1px]" onClick={() => setSidebarOpen(false)} />
-          <aside className="relative z-10 flex w-64 flex-col bg-gradient-to-b from-[#091e17] via-[#0d2b22] to-[#0a231b] text-emerald-50">
+          <div className="fixed inset-0 bg-[#061b3a]/65" onClick={() => setSidebarOpen(false)} />
+          <aside className="relative z-10 flex w-64 flex-col bg-[#08244b] text-white">
             <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 shadow-sm">
@@ -201,14 +200,14 @@ export const ErpLayout: React.FC = () => {
                     className="h-full w-full rounded-[9px] object-contain"
                   />
                 </div>
-                <span className="font-brand bg-gradient-to-r from-white to-emerald-200 bg-clip-text text-xl text-transparent truncate">
+                <span className="font-brand text-xl font-semibold text-white truncate">
                   Yantra
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="rounded-lg p-1 text-emerald-100/75 hover:bg-white/10 hover:text-white"
+                className="rounded-lg p-1 text-white/75 hover:bg-white/10 hover:text-white"
                 aria-label="Close navigation"
               >
                 <X className="h-5 w-5" />
@@ -221,32 +220,32 @@ export const ErpLayout: React.FC = () => {
 
       {/* Main Content Shell */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#d8e2dc] bg-white/95 px-4 backdrop-blur-sm lg:px-7 dark:border-[#1f4236] dark:bg-[#0b1b15]/95">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#d8e0ea] bg-white px-4 lg:px-7 dark:border-[#1c3657] dark:bg-[#0b192c]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg border border-[#d8e2dc] p-2 text-[#1b5241] hover:bg-[#e9efeb] lg:hidden dark:border-[#244c3d] dark:text-green-200 dark:hover:bg-[#142d24]"
+              className="rounded-lg border border-[#d8e0ea] p-2 text-[#08244b] hover:bg-[#eef2f7] lg:hidden dark:border-[#24456d] dark:text-slate-200 dark:hover:bg-[#132946]"
               aria-label="Open navigation"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="font-brand text-base text-[#0d2b22] hidden sm:inline dark:text-green-300">
+              <span className="font-brand text-base font-semibold text-[#08244b] hidden sm:inline dark:text-white">
                 Yantra
               </span>
-              <span className="text-[#becdc4] hidden sm:inline dark:text-[#2f5d4c]">/</span>
-              <span className="truncate font-semibold text-[#0f241d] dark:text-white">
+              <span className="text-slate-300 hidden sm:inline dark:text-slate-600">/</span>
+              <span className="truncate font-semibold text-[#0f172a] dark:text-white">
                 {currentTitle}
               </span>
             </div>
           </div>
 
-          {/* Theme Switcher & Live Date and Time on Top-Right of Every Page */}
+          {/* Theme Switcher & Date/Time on Top-Right */}
           <div className="flex items-center gap-2.5 shrink-0">
             <ThemeToggle />
-            <div className="hidden items-center gap-2 rounded-lg border border-[#d8e2dc] bg-[#f4f7f5] px-3 py-1.5 text-xs font-medium text-[#1b5241] sm:flex dark:border-[#244c3d] dark:bg-[#142d24] dark:text-emerald-100">
-              <Clock className="h-3.5 w-3.5 text-emerald-700 dark:text-green-300" />
+            <div className="hidden items-center gap-2 rounded-lg border border-[#d8e0ea] bg-[#f5f7fa] px-3 py-1.5 text-xs font-normal text-[#08244b] sm:flex dark:border-[#24456d] dark:bg-[#132946] dark:text-slate-100">
+              <Clock className="h-3.5 w-3.5 text-[#08244b] dark:text-slate-300" />
               <span className="font-mono tabular-nums whitespace-nowrap">{formattedDateTime}</span>
             </div>
           </div>

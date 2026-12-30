@@ -129,6 +129,19 @@ export const ItemsPage: React.FC = () => {
     } catch {
       // backend auto-generates if empty
     }
+    // Guard against stale auto-code colliding with already loaded items
+    const existingCodes = new Set(rows.map((r) => r.item_code.trim().toUpperCase()));
+    if (!nextCode || existingCodes.has(nextCode.toUpperCase())) {
+      let maxNum = 0;
+      for (const r of rows) {
+        const m = r.item_code.match(/^ITM-(\d+)$/i);
+        if (m) {
+          const n = Number(m[1]);
+          if (Number.isFinite(n) && n > maxNum) maxNum = n;
+        }
+      }
+      nextCode = `ITM-${String(maxNum + 1).padStart(4, '0')}`;
+    }
     const firstUnit = activeMaster?.units[0]?.id || '';
     const altUnit = activeMaster?.units.find((u) => u.id !== firstUnit)?.id || firstUnit;
     setForm({
@@ -236,6 +249,8 @@ export const ItemsPage: React.FC = () => {
 
     setSavingItem(true);
     try {
+      const selectedCat = master?.categories.find((c) => c.id === categoryId);
+      const selectedUnit = master?.units.find((u) => u.id === unitId);
       const fromUnit = master?.units.find((u) => u.id === form.fromUnitId);
       const toUnit = master?.units.find((u) => u.id === form.toUnitId);
       const autoDesc =
@@ -247,7 +262,11 @@ export const ItemsPage: React.FC = () => {
         itemCode: form.itemCode.trim(),
         itemName,
         categoryId,
+        categoryCode: selectedCat?.code,
+        categoryType: selectedCat?.category_type,
+        categoryName: selectedCat?.name,
         unitId,
+        unitSymbol: selectedUnit?.symbol,
         hsnCode: form.hsnCode.trim(),
         reorderLevel,
         standardRate,
@@ -255,7 +274,9 @@ export const ItemsPage: React.FC = () => {
         conversion: form.enableConversion
           ? {
               fromUnitId: form.fromUnitId,
+              fromUnitSymbol: fromUnit?.symbol,
               toUnitId: form.toUnitId,
+              toUnitSymbol: toUnit?.symbol,
               factor,
               description: autoDesc,
             }
@@ -267,7 +288,11 @@ export const ItemsPage: React.FC = () => {
       setItemModal(false);
       await Promise.all([loadData(), refreshMaster()]);
     } catch (err) {
-      notifyError('Save failed', err instanceof Error ? err.message : '');
+      const message = err instanceof Error ? err.message : '';
+      if (/category|unit/i.test(message)) {
+        refreshMaster().catch(() => {});
+      }
+      notifyError('Save failed', message);
     } finally {
       setSavingItem(false);
     }

@@ -6,6 +6,30 @@ export interface AuthUser {
   roles: string[];
   roleNames: string[];
   permissions: string[];
+  totpEnabled?: boolean;
+  totpPeriod?: number;
+}
+
+export interface LoginChallengeResponse {
+  requiresTwoFactor: boolean;
+  setupRequired: boolean;
+  challengeToken: string;
+  period: 30 | 60;
+  user: {
+    id: string;
+    username: string;
+    fullName: string;
+    email: string;
+  };
+  token?: string;
+}
+
+export interface TotpSetupInitResponse {
+  qrDataUrl: string;
+  manualKey: string;
+  period: 30 | 60;
+  accountName: string;
+  issuer: string;
 }
 
 export interface Department {

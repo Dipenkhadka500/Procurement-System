@@ -14,7 +14,7 @@ import {
   Filler,
 } from 'chart.js';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
-import { ArrowUpRight, Calendar, RefreshCw, FileSpreadsheet, FileText } from 'lucide-react';
+import { Calendar, RefreshCw, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet } from '../../services/api';
 import { useNotification } from '../../contexts/NotificationContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -166,7 +166,7 @@ export const DashboardPage: React.FC = () => {
       {
         label: 'Dispatched Qty (PCS)',
         data: data?.charts.dispatchChart.map((d) => d.qty_pcs) || [],
-        backgroundColor: isDark ? '#10B981' : '#0D2B22',
+        backgroundColor: isDark ? '#3b82f6' : '#08244b',
         borderRadius: 4,
       },
     ],
@@ -181,7 +181,7 @@ export const DashboardPage: React.FC = () => {
           : [1],
         backgroundColor: isDark
           ? ['#34D399', '#10B981', '#0F766E', '#F59E0B', '#64748B']
-          : ['#059669', '#0D2B22', '#2E7D5B', '#C98A1A', '#64746B'],
+          : ['#059669', '#08244b', '#1c58a6', '#C98A1A', '#64746B'],
         borderColor: isDark ? '#0f221b' : '#ffffff',
         borderWidth: 2,
       },
@@ -231,9 +231,9 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={loadDashboard}
-              className="inline-flex items-center gap-1 rounded bg-[#0d2b22] px-2.5 py-1 font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
+              className="inline-flex items-center gap-1 rounded bg-[#08244b] px-2.5 py-1 font-semibold text-white hover:bg-[#0d3266] dark:bg-[#1c58a6] dark:hover:bg-[#2468bf]"
             >
-              <RefreshCw className="h-3 w-3" /> Apply
+              <RefreshCw className="h-3 w-3" /> Update Dashboard
             </button>
             <div className="flex items-center gap-1 border-l border-[#d8e2dc] pl-2 dark:border-[#1f4236]">
               <button
@@ -256,10 +256,10 @@ export const DashboardPage: React.FC = () => {
                   ];
                   exportRowsToExcel(summary, 'dashboard_kpi_summary', 'Dashboard KPIs');
                 }}
-                className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:border-[#1f4236] dark:text-green-300 dark:hover:bg-emerald-950/60"
+                className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] px-2 py-1 text-xs font-medium text-[#08244b] hover:bg-[#eef3fa] disabled:opacity-40 dark:border-[#1f4236] dark:text-slate-200 dark:hover:bg-[#132946]"
                 title="Export KPI summary to Excel"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
+                <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel
               </button>
               <button
                 type="button"
@@ -284,7 +284,7 @@ export const DashboardPage: React.FC = () => {
                 className="inline-flex items-center gap-1 rounded border border-[#d8e2dc] px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-40 dark:border-[#1f4236] dark:text-red-300 dark:hover:bg-red-950/60"
                 title="Export KPI summary to PDF"
               >
-                <FileText className="h-3.5 w-3.5" /> PDF
+                <FileText className="h-3.5 w-3.5" /> Export PDF
               </button>
             </div>
           </div>
@@ -358,16 +358,13 @@ export const DashboardPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/reports?type=stock-balances')}
-          className="group rounded-xl border border-[#d8e2dc] bg-white p-4 text-left transition-colors hover:border-emerald-600 dark:border-[#1f4236] dark:bg-[#0f221b]"
+          className="group rounded-xl border border-[#d8e2dc] bg-white p-4 text-left transition-colors hover:border-[#08244b] dark:border-[#1f4236] dark:bg-[#0f221b]"
         >
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#e2ebe6]">Total Inventory Value (NPR)</p>
-            <ArrowUpRight className="h-4 w-4 text-slate-400 group-hover:text-emerald-600 dark:text-orange-200" />
-          </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-white">
+          <p className="text-xs font-medium text-slate-500 dark:text-[#e2ebe6]">Total Inventory Value (NPR)</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
             {loading ? '...' : formatCurrency(kpis?.totalInventoryValueNpr)}
           </p>
-          <p className="mt-1 text-xs text-emerald-700 font-medium dark:text-green-300">Open Inventory Valuation Report</p>
+          <p className="mt-1 text-xs font-semibold text-[#08244b] dark:text-slate-200">Open Inventory Valuation Report</p>
         </button>
 
         <button
@@ -375,44 +372,35 @@ export const DashboardPage: React.FC = () => {
           onClick={() => navigate('/inventory?lowStock=true')}
           className="group rounded-xl border border-[#d8e2dc] bg-white p-4 text-left transition-colors hover:border-red-400 dark:border-[#1f4236] dark:bg-[#0f221b]"
         >
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#e2ebe6]">Low-Stock Alerts</p>
-            <ArrowUpRight className="h-4 w-4 text-slate-400 group-hover:text-red-600 dark:text-orange-200" />
-          </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-red-700 tabular-nums dark:text-red-300">
+          <p className="text-xs font-medium text-slate-500 dark:text-[#e2ebe6]">Low-Stock Alerts</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold text-red-700 tabular-nums dark:text-red-300">
             {kpis?.lowStockCount ?? 0} Items
           </p>
-          <p className="mt-1 text-xs text-red-700 font-medium dark:text-red-300">Inspect Low-Stock Item List</p>
+          <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-300">Inspect Low-Stock Item List</p>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/reports?type=production-reports')}
-          className="group rounded-xl border border-[#d8e2dc] bg-white p-4 text-left transition-colors hover:border-emerald-600 dark:border-[#1f4236] dark:bg-[#0f221b]"
+          className="group rounded-xl border border-[#d8e2dc] bg-white p-4 text-left transition-colors hover:border-[#08244b] dark:border-[#1f4236] dark:bg-[#0f221b]"
         >
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#e2ebe6]">Production Quantity (PCS)</p>
-            <ArrowUpRight className="h-4 w-4 text-slate-400 group-hover:text-emerald-600 dark:text-orange-200" />
-          </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-emerald-700 tabular-nums dark:text-green-300">
+          <p className="text-xs font-medium text-slate-500 dark:text-[#e2ebe6]">Production Quantity (PCS)</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold text-[#08244b] tabular-nums dark:text-white">
             {formatNumber(kpis?.productionQtyPcs)} PCS
           </p>
-          <p className="mt-1 text-xs text-emerald-700 font-medium dark:text-green-300">Open Production Reports</p>
+          <p className="mt-1 text-xs font-semibold text-[#08244b] dark:text-slate-200">Open Production Reports</p>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/reports?type=dispatch-reports')}
-          className="group rounded-xl border border-[#d8e2dc] bg-white p-4 text-left transition-colors hover:border-emerald-600 dark:border-[#1f4236] dark:bg-[#0f221b]"
+          className="group rounded-xl border border-[#d8e2dc] bg-white p-4 text-left transition-colors hover:border-[#08244b] dark:border-[#1f4236] dark:bg-[#0f221b]"
         >
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#e2ebe6]">Dispatch Quantity (PCS)</p>
-            <ArrowUpRight className="h-4 w-4 text-slate-400 group-hover:text-emerald-600 dark:text-orange-200" />
-          </div>
-          <p className="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-white">
+          <p className="text-xs font-medium text-slate-500 dark:text-[#e2ebe6]">Dispatch Quantity (PCS)</p>
+          <p className="mt-1.5 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
             {formatNumber(kpis?.dispatchQtyPcs)} PCS
           </p>
-          <p className="mt-1 text-xs text-emerald-700 font-medium dark:text-green-300">Open Dispatch Reports</p>
+          <p className="mt-1 text-xs font-semibold text-[#08244b] dark:text-slate-200">Open Dispatch Reports</p>
         </button>
       </div>
 
@@ -494,9 +482,9 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/inventory?lowStock=true')}
-              className="text-xs font-semibold text-emerald-700 hover:underline dark:text-green-300"
+              className="text-xs font-semibold text-[#08244b] hover:underline dark:text-slate-200"
             >
-              View All
+              View Low-Stock Items
             </button>
           </div>
           <div className="divide-y divide-[#eef3f0] text-xs dark:divide-[#1a382d]">

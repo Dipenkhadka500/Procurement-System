@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, SlidersHorizontal, ArrowUpRight, FileSpreadsheet, FileText } from 'lucide-react';
+import { AlertTriangle, SlidersHorizontal, FileSpreadsheet, FileText } from 'lucide-react';
 import { apiGet, apiPost } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -305,11 +305,10 @@ export const InventoryLedgerPage: React.FC = () => {
         <div>
           <Link
             to={`/inventory/item/${b.item_id}`}
-            className="group inline-flex items-center gap-1 font-medium text-emerald-700 hover:text-emerald-900 hover:underline dark:text-green-300"
+            className="font-semibold text-[#08244b] hover:underline dark:text-slate-100"
             title="Open individual item ledger"
           >
-            <span>{b.item_name}</span>
-            <ArrowUpRight className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
+            {b.item_name}
           </Link>
           <span className="block text-xs text-slate-500 dark:text-[#e2ebe6]">
             <span className="font-mono font-semibold text-slate-700 dark:text-[#f1f5f3]">{b.item_code}</span> · {b.category_type} · {b.warehouse_name}

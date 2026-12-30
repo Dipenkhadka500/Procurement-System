@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'Yantra',
           description:
             'Yantra Enterprise Manufacturing ERP covering Procurement, Tenders, BOM, Production, Inventory Ledger, GRN, Dispatch, and Reporting — online and offline.',
-          theme_color: '#0D2B22',
-          background_color: '#0D2B22',
+          theme_color: '#08244B',
+          background_color: '#08244B',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',
@@ -141,6 +141,21 @@ export default defineConfig(() => {
       sourcemap: false,
       target: 'es2022',
       chunkSizeWarningLimit: 1200,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/chart.js') || id.includes('node_modules/react-chartjs-2')) {
+              return 'vendor-charts';
+            }
+            if (id.includes('node_modules/xlsx')) {
+              return 'vendor-xlsx';
+            }
+            if (id.includes('node_modules/jspdf')) {
+              return 'vendor-pdf';
+            }
+          },
+        },
+      },
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

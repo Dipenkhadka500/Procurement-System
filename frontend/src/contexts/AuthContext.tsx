@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import type { AuthUser, MasterBundle } from '../types/erp';
+import type { AuthUser, LoginChallengeResponse, MasterBundle } from '../types/erp';
 import {
   apiGet,
   apiPost,
@@ -17,7 +17,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   master: MasterBundle | null;
   isLoading: boolean;
-  login: (username: string, password: string) => Promise<AuthUser>;
+  login: (username: string, password: string) => Promise<LoginChallengeResponse>;
+  completeSession: (token: string, authUser: AuthUser) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshMaster: () => Promise<MasterBundle>;
   hasPermission: (...codes: string[]) => boolean;
@@ -90,17 +91,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     restoreSession();
   }, []);
 
-  const login = useCallback(async (username: string, password: string): Promise<AuthUser> => {
-    const res = await apiPost<{ token: string; user: AuthUser }>('/auth/login', {
+  const login = useCallback(async (username: string, password: string): Promise<LoginChallengeResponse> => {
+    const res = await apiPost<LoginChallengeResponse>('/auth/login', {
       username,
       password,
     });
-    setStoredToken(res.data.token);
-    setUser(res.data.user);
+    return res.data;
+  }, []);
+
+  const completeSession = useCallback(async (token: string, authUser: AuthUser): Promise<AuthUser> => {
+    setStoredToken(token);
+    setUser(authUser);
     const bundle = await apiGet<MasterBundle>('/master/bundle');
     setMaster(bundle);
-    saveOfflineSession(res.data.user, bundle);
-    return res.data.user;
+    saveOfflineSession(authUser, bundle);
+    return authUser;
   }, []);
 
   const logout = useCallback(async () => {
@@ -127,7 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   return (
-    <AuthContext.Provider value={{ user, master, isLoading, login, logout, refreshMaster, hasPermission }}>
+    <AuthContext.Provider value={{ user, master, isLoading, login, completeSession, logout, refreshMaster, hasPermission }}>
       {children}
     </AuthContext.Provider>
   );

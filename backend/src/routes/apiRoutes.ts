@@ -3,7 +3,28 @@ import bcrypt from 'bcryptjs';
 import fs from 'fs';
 import { z } from 'zod';
 import { getDb, withTransaction } from '../../../database/db.ts';
-import { authenticate, loadAuthUser, requirePermission, signToken } from '../security/auth.ts';
+import {
+  authenticate,
+  loadAuthUser,
+  requirePermission,
+  signChallengeToken,
+  signToken,
+  verifyChallengeToken,
+} from '../security/auth.ts';
+import {
+  buildOtpAuthUri,
+  decryptTotpSecret,
+  encryptTotpSecret,
+  formatManualKey,
+  generateBackupCodes,
+  generateQrDataUrl,
+  generateTotpSecret,
+  hashBackupCode,
+  normalizeTotpPeriod,
+  verifyBackupCode,
+  verifyTotpCode,
+} from '../security/totp.ts';
+import crypto from 'crypto';
 import { sendSuccess } from '../dto/apiResponse.ts';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../exception/AppError.ts';
 import { getUploadFilePath, uploadMiddleware, tenderImportUploadMiddleware } from '../config/upload.ts';
@@ -59,6 +80,58 @@ router.get('/docs', (_req, res) => {
 
 // ======================== AUTHENTICATION ========================
 
+function resolveAuthOrChallengeUserId(
+  req: Request,
+  challengeToken: string | undefined,
+  allowedPurposes: Array<'TOTP_VERIFY' | 'TOTP_SETUP'>
+): { userId: string; isChallenge: boolean } {
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    try {
+      // Check if it's a valid challenge token first
+      const ch = verifyChallengeToken(bearer, allowedPurposes);
+      return { userId: ch.userId, isChallenge: true };
+    } catch {
+      // Fall through to check access token via jwt verify in authenticate helper style
+      let resolved: string | null = null;
+      let errOut: unknown = null;
+      authenticate(req, {} as Response, (e?: unknown) => {
+        if (e) errOut = e;
+        else if (req.user) resolved = req.user.id;
+      });
+      if (!errOut && resolved) {
+        return { userId: resolved, isChallenge: false };
+      }
+    }
+  }
+  if (challengeToken?.trim()) {
+    const ch = verifyChallengeToken(challengeToken.trim(), allowedPurposes);
+    return { userId: ch.userId, isChallenge: true };
+  }
+  throw new UnauthorizedError('Authentication or verification session required. Please sign in again.');
+}
+
+function getLockoutRemainingSeconds(lockedUntil?: string | null): number {
+  if (!lockedUntil) return 0;
+  const normalized = lockedUntil.includes('T') ? lockedUntil : `${lockedUntil.replace(' ', 'T')}Z`;
+  const untilMs = new Date(normalized).getTime();
+  if (Number.isNaN(untilMs)) return 0;
+  return Math.max(0, Math.ceil((untilMs - Date.now()) / 1000));
+}
+
+function saveNewBackupCodes(db: ReturnType<typeof getDb>, userId: string): string[] {
+  const plainCodes = generateBackupCodes(8);
+  db.prepare('DELETE FROM user_backup_codes WHERE user_id = ?').run(userId);
+  const insert = db.prepare(
+    'INSERT INTO user_backup_codes (id, user_id, code_hash) VALUES (?, ?, ?)'
+  );
+  for (const code of plainCodes) {
+    insert.run(crypto.randomUUID(), userId, hashBackupCode(code));
+  }
+  return plainCodes;
+}
+
 router.post(
   '/auth/login',
   asyncHandler((req, res) => {
@@ -69,9 +142,25 @@ router.post(
     const { username, password } = schema.parse(req.body);
     const db = getDb();
     const userRow = db
-      .prepare('SELECT id, username, password_hash, is_active FROM users WHERE username = ? OR email = ?')
+      .prepare(
+        `SELECT id, username, full_name, email, password_hash, is_active,
+                COALESCE(totp_enabled, 0) AS totp_enabled,
+                COALESCE(totp_period, 30) AS totp_period,
+                totp_locked_until
+         FROM users WHERE username = ? OR email = ?`
+      )
       .get(username.trim(), username.trim()) as
-      | { id: string; username: string; password_hash: string; is_active: number }
+      | {
+          id: string;
+          username: string;
+          full_name: string;
+          email: string;
+          password_hash: string;
+          is_active: number;
+          totp_enabled: number;
+          totp_period: number;
+          totp_locked_until: string | null;
+        }
       | undefined;
 
     if (!userRow || !bcrypt.compareSync(password, userRow.password_hash)) {
@@ -81,16 +170,360 @@ router.post(
       throw new UnauthorizedError('Your account has been deactivated by an administrator');
     }
 
-    const authUser = loadAuthUser(userRow.id);
-    if (!authUser) throw new UnauthorizedError('Unable to load user permissions');
+    const lockSecs = getLockoutRemainingSeconds(userRow.totp_locked_until);
+    if (lockSecs > 0) {
+      throw new UnauthorizedError(`Too many invalid OTP attempts. Please try again in ${lockSecs} seconds.`);
+    }
 
-    withTransaction((txDb) => {
-      txDb.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(userRow.id);
-      logAudit(txDb, userRow.id, userRow.username, 'LOGIN', 'AUTH', userRow.id, 'User authenticated via JWT');
+    const setupRequired = userRow.totp_enabled !== 1;
+    const purpose = setupRequired ? 'TOTP_SETUP' : 'TOTP_VERIFY';
+    const challengeToken = signChallengeToken(userRow.id, userRow.username, purpose);
+
+    sendSuccess(
+      res,
+      {
+        requiresTwoFactor: true,
+        setupRequired,
+        challengeToken,
+        period: userRow.totp_period === 60 ? 60 : 30,
+        user: {
+          id: userRow.id,
+          username: userRow.username,
+          fullName: userRow.full_name,
+          email: userRow.email,
+        },
+      },
+      setupRequired
+        ? 'Authenticator app setup required to complete sign-in'
+        : 'Enter the 6-digit OTP code from your authenticator app'
+    );
+  })
+);
+
+router.post(
+  '/auth/2fa/setup-init',
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      challengeToken: z.string().optional(),
+      period: z.union([z.literal(30), z.literal(60)]).optional().default(30),
+    });
+    const parsed = schema.parse(req.body || {});
+    const { userId, isChallenge } = resolveAuthOrChallengeUserId(req, parsed.challengeToken, ['TOTP_SETUP']);
+
+    const db = getDb();
+    const userRow = db
+      .prepare('SELECT id, username, email, is_active, COALESCE(totp_enabled, 0) AS totp_enabled FROM users WHERE id = ?')
+      .get(userId) as
+      | { id: string; username: string; email: string; is_active: number; totp_enabled: number }
+      | undefined;
+
+    if (!userRow || userRow.is_active !== 1) {
+      throw new UnauthorizedError('User account is disabled or no longer exists');
+    }
+    if (isChallenge && userRow.totp_enabled === 1) {
+      throw new BadRequestError('Authenticator app is already configured for this account.');
+    }
+
+    const period = normalizeTotpPeriod(parsed.period);
+    const secretBase32 = generateTotpSecret();
+    const encryptedSecret = encryptTotpSecret(secretBase32);
+
+    db.prepare(
+      `UPDATE users SET totp_pending_secret_enc = ?, totp_pending_period = ?, updated_at = datetime('now') WHERE id = ?`
+    ).run(encryptedSecret, period, userRow.id);
+
+    const accountName = userRow.username || userRow.email;
+    const otpAuthUri = buildOtpAuthUri({
+      secretBase32,
+      accountName,
+      issuer: 'Yantra ERP',
+      period,
+    });
+    const qrDataUrl = await generateQrDataUrl(otpAuthUri);
+
+    sendSuccess(
+      res,
+      {
+        qrDataUrl,
+        manualKey: formatManualKey(secretBase32),
+        period,
+        accountName,
+        issuer: 'Yantra ERP',
+      },
+      'Scan this QR code with your authenticator app'
+    );
+  })
+);
+
+router.post(
+  '/auth/2fa/setup-confirm',
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      challengeToken: z.string().optional(),
+      otpCode: z.string().min(6).max(12),
+    });
+    const parsed = schema.parse(req.body);
+    const { userId } = resolveAuthOrChallengeUserId(req, parsed.challengeToken, ['TOTP_SETUP']);
+
+    const db = getDb();
+    const userRow = db
+      .prepare(
+        `SELECT id, username, is_active, totp_pending_secret_enc, COALESCE(totp_pending_period, 30) AS totp_pending_period
+         FROM users WHERE id = ?`
+      )
+      .get(userId) as
+      | {
+          id: string;
+          username: string;
+          is_active: number;
+          totp_pending_secret_enc: string | null;
+          totp_pending_period: number;
+        }
+      | undefined;
+
+    if (!userRow || userRow.is_active !== 1) {
+      throw new UnauthorizedError('User account is disabled or no longer exists');
+    }
+    if (!userRow.totp_pending_secret_enc) {
+      throw new BadRequestError('Authenticator setup has not been started. Generate a QR code first.');
+    }
+
+    const period = normalizeTotpPeriod(userRow.totp_pending_period);
+    const secretBase32 = decryptTotpSecret(userRow.totp_pending_secret_enc);
+    const check = verifyTotpCode(secretBase32, parsed.otpCode, period, 0);
+    if (!check.valid || check.matchedStep === null) {
+      throw new UnauthorizedError(
+        period === 60
+          ? 'Invalid 6-digit code. If using Google/Microsoft Authenticator, switch to the 30-second option and scan again.'
+          : 'Invalid 6-digit code. Confirm your phone time is set to automatic and try the latest code.'
+      );
+    }
+
+    const backupCodes = withTransaction((txDb) => {
+      txDb
+        .prepare(
+          `UPDATE users SET
+            totp_enabled = 1,
+            totp_secret_enc = ?,
+            totp_pending_secret_enc = NULL,
+            totp_period = ?,
+            totp_pending_period = ?,
+            totp_last_used_step = ?,
+            totp_failed_attempts = 0,
+            totp_locked_until = NULL,
+            totp_verified_at = datetime('now'),
+            last_login_at = datetime('now'),
+            updated_at = datetime('now')
+           WHERE id = ?`
+        )
+        .run(userRow.totp_pending_secret_enc, period, period, check.matchedStep, userRow.id);
+
+      const generated = saveNewBackupCodes(txDb, userRow.id);
+      logAudit(
+        txDb,
+        userRow.id,
+        userRow.username,
+        'ENABLE_2FA',
+        'AUTH',
+        userRow.id,
+        `Enabled authenticator app 2FA (${period}s cycle)`
+      );
+      return generated;
     });
 
+    const authUser = loadAuthUser(userRow.id);
+    if (!authUser) throw new UnauthorizedError('Unable to load user permissions');
     const token = signToken(authUser.id, authUser.username);
-    sendSuccess(res, { token, user: authUser }, 'Login successful');
+
+    sendSuccess(
+      res,
+      { token, user: authUser, backupCodes },
+      'Authenticator app configured successfully'
+    );
+  })
+);
+
+router.post(
+  '/auth/2fa/verify',
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      challengeToken: z.string().min(1),
+      code: z.string().min(6).max(20),
+    });
+    const parsed = schema.parse(req.body);
+    const ch = verifyChallengeToken(parsed.challengeToken, ['TOTP_VERIFY']);
+
+    const db = getDb();
+    const userRow = db
+      .prepare(
+        `SELECT id, username, is_active,
+                COALESCE(totp_enabled, 0) AS totp_enabled,
+                totp_secret_enc,
+                COALESCE(totp_period, 30) AS totp_period,
+                COALESCE(totp_last_used_step, 0) AS totp_last_used_step,
+                COALESCE(totp_failed_attempts, 0) AS totp_failed_attempts,
+                totp_locked_until
+         FROM users WHERE id = ?`
+      )
+      .get(ch.userId) as
+      | {
+          id: string;
+          username: string;
+          is_active: number;
+          totp_enabled: number;
+          totp_secret_enc: string | null;
+          totp_period: number;
+          totp_last_used_step: number;
+          totp_failed_attempts: number;
+          totp_locked_until: string | null;
+        }
+      | undefined;
+
+    if (!userRow || userRow.is_active !== 1) {
+      throw new UnauthorizedError('User account is disabled or no longer exists');
+    }
+    if (userRow.totp_enabled !== 1 || !userRow.totp_secret_enc) {
+      throw new UnauthorizedError('Authenticator app is not configured. Please sign in again to set it up.');
+    }
+
+    const lockSecs = getLockoutRemainingSeconds(userRow.totp_locked_until);
+    if (lockSecs > 0) {
+      throw new UnauthorizedError(`Too many invalid OTP attempts. Please try again in ${lockSecs} seconds.`);
+    }
+
+    const cleanInput = parsed.code.trim();
+    let method: 'TOTP' | 'BACKUP' | null = null;
+    let matchedStep: number | null = null;
+    let usedBackupId: string | null = null;
+    let replayed = false;
+
+    if (/^\d{6}$/.test(cleanInput.replace(/\s+/g, ''))) {
+      const secretBase32 = decryptTotpSecret(userRow.totp_secret_enc);
+      const period = normalizeTotpPeriod(userRow.totp_period);
+      const result = verifyTotpCode(secretBase32, cleanInput, period, userRow.totp_last_used_step);
+      if (result.valid && result.matchedStep !== null) {
+        method = 'TOTP';
+        matchedStep = result.matchedStep;
+      } else {
+        replayed = result.replayed;
+      }
+    } else {
+      const unusedCodes = db
+        .prepare('SELECT id, code_hash FROM user_backup_codes WHERE user_id = ? AND used_at IS NULL')
+        .all(userRow.id) as Array<{ id: string; code_hash: string }>;
+      for (const row of unusedCodes) {
+        if (verifyBackupCode(cleanInput, row.code_hash)) {
+          method = 'BACKUP';
+          usedBackupId = row.id;
+          break;
+        }
+      }
+    }
+
+    if (!method) {
+      const nextAttempts = userRow.totp_failed_attempts + 1;
+      if (nextAttempts >= 5) {
+        db.prepare(
+          `UPDATE users SET totp_failed_attempts = 0, totp_locked_until = datetime('now', '+5 minutes'), updated_at = datetime('now') WHERE id = ?`
+        ).run(userRow.id);
+        throw new UnauthorizedError('Too many invalid OTP attempts. Account verification locked for 5 minutes.');
+      }
+      db.prepare(
+        `UPDATE users SET totp_failed_attempts = ?, updated_at = datetime('now') WHERE id = ?`
+      ).run(nextAttempts, userRow.id);
+      throw new UnauthorizedError(
+        replayed
+          ? 'This OTP code was already used. Wait for the next code in your authenticator app.'
+          : `Invalid verification code. ${5 - nextAttempts} attempt(s) remaining.`
+      );
+    }
+
+    withTransaction((txDb) => {
+      if (method === 'TOTP' && matchedStep !== null) {
+        txDb
+          .prepare(
+            `UPDATE users SET totp_last_used_step = ?, totp_failed_attempts = 0, totp_locked_until = NULL, last_login_at = datetime('now') WHERE id = ?`
+          )
+          .run(matchedStep, userRow.id);
+        logAudit(txDb, userRow.id, userRow.username, 'LOGIN', 'AUTH', userRow.id, 'User authenticated via password + 2FA OTP');
+      } else if (method === 'BACKUP' && usedBackupId) {
+        txDb.prepare("UPDATE user_backup_codes SET used_at = datetime('now') WHERE id = ?").run(usedBackupId);
+        txDb
+          .prepare(
+            `UPDATE users SET totp_failed_attempts = 0, totp_locked_until = NULL, last_login_at = datetime('now') WHERE id = ?`
+          )
+          .run(userRow.id);
+        logAudit(txDb, userRow.id, userRow.username, 'LOGIN', 'AUTH', userRow.id, 'User authenticated via password + recovery backup code');
+      }
+    });
+
+    const authUser = loadAuthUser(userRow.id);
+    if (!authUser) throw new UnauthorizedError('Unable to load user permissions');
+    const remainingBackupCodes = (
+      db
+        .prepare('SELECT COUNT(*) AS cnt FROM user_backup_codes WHERE user_id = ? AND used_at IS NULL')
+        .get(userRow.id) as { cnt: number }
+    ).cnt;
+    const token = signToken(authUser.id, authUser.username);
+
+    sendSuccess(
+      res,
+      { token, user: authUser, usedBackupCode: method === 'BACKUP', remainingBackupCodes },
+      method === 'BACKUP'
+        ? `Signed in using a recovery code (${remainingBackupCodes} left)`
+        : 'Login successful'
+    );
+  })
+);
+
+router.get(
+  '/auth/2fa/status',
+  authenticate,
+  asyncHandler((req, res) => {
+    const db = getDb();
+    const row = db
+      .prepare(
+        `SELECT COALESCE(totp_enabled, 0) AS totp_enabled,
+                COALESCE(totp_period, 30) AS totp_period,
+                totp_verified_at
+         FROM users WHERE id = ?`
+      )
+      .get(req.user!.id) as { totp_enabled: number; totp_period: number; totp_verified_at: string | null } | undefined;
+    const remainingBackupCodes = (
+      db
+        .prepare('SELECT COUNT(*) AS cnt FROM user_backup_codes WHERE user_id = ? AND used_at IS NULL')
+        .get(req.user!.id) as { cnt: number }
+    ).cnt;
+    sendSuccess(res, {
+      enabled: row?.totp_enabled === 1,
+      period: row?.totp_period === 60 ? 60 : 30,
+      verifiedAt: row?.totp_verified_at || null,
+      remainingBackupCodes,
+    });
+  })
+);
+
+router.post(
+  '/auth/2fa/regenerate-backup-codes',
+  authenticate,
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      password: z.string().min(1),
+    });
+    const { password } = schema.parse(req.body);
+    const db = getDb();
+    const userRow = db
+      .prepare('SELECT id, username, password_hash FROM users WHERE id = ?')
+      .get(req.user!.id) as { id: string; username: string; password_hash: string } | undefined;
+    if (!userRow || !bcrypt.compareSync(password, userRow.password_hash)) {
+      throw new UnauthorizedError('Current password is incorrect');
+    }
+    const backupCodes = withTransaction((txDb) => {
+      const codes = saveNewBackupCodes(txDb, userRow.id);
+      logAudit(txDb, userRow.id, userRow.username, 'REGENERATE_BACKUP_CODES', 'AUTH', userRow.id, 'Generated 8 new 2FA recovery codes');
+      return codes;
+    });
+    sendSuccess(res, { backupCodes }, 'New recovery backup codes generated');
   })
 );
 
@@ -1490,7 +1923,11 @@ router.post(
       itemCode: z.string().optional().default(''),
       itemName: z.string().min(2),
       categoryId: z.string().min(1),
+      categoryCode: z.string().optional(),
+      categoryType: z.string().optional(),
+      categoryName: z.string().optional(),
       unitId: z.string().min(1),
+      unitSymbol: z.string().optional(),
       hsnCode: z.string().optional(),
       reorderLevel: z.number().min(0),
       standardRate: z.number().min(0),
@@ -1498,7 +1935,9 @@ router.post(
       conversion: z
         .object({
           fromUnitId: z.string().min(1),
+          fromUnitSymbol: z.string().optional(),
           toUnitId: z.string().min(1),
+          toUnitSymbol: z.string().optional(),
           factor: z.number().positive(),
           description: z.string().optional(),
         })
@@ -2035,6 +2474,19 @@ router.patch(
   asyncHandler((req, res) => {
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
     sendSuccess(res, masterAdminService.toggleUserActive(String(req.params.id), isActive, req.user!), 'User status updated');
+  })
+);
+
+router.post(
+  '/users/:id/reset-2fa',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    sendSuccess(
+      res,
+      masterAdminService.resetUserTwoFactor(String(req.params.id), req.user!),
+      'Authenticator app 2FA reset. The user will set up a new authenticator on next sign-in.'
+    );
   })
 );
 

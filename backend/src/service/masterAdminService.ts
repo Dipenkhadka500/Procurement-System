@@ -207,30 +207,85 @@ export function listItemsWithConversions() {
   return items.map((it) => ({ ...it, conversions: convStmt.all(it.id) }));
 }
 
+function resolveCategoryId(
+  db: ReturnType<typeof getDb>,
+  categoryId: string,
+  fallbacks?: { categoryCode?: string; categoryType?: string; categoryName?: string }
+): string | null {
+  const byId = db.prepare('SELECT id FROM categories WHERE id = ?').get(categoryId) as { id: string } | undefined;
+  if (byId) return byId.id;
+  const candidates = [fallbacks?.categoryCode, fallbacks?.categoryType, fallbacks?.categoryName]
+    .map((v) => v?.trim())
+    .filter((v): v is string => Boolean(v));
+  for (const val of candidates) {
+    const match = db
+      .prepare(
+        'SELECT id FROM categories WHERE lower(code) = lower(?) OR lower(category_type) = lower(?) OR lower(name) = lower(?) LIMIT 1'
+      )
+      .get(val, val, val) as { id: string } | undefined;
+    if (match) return match.id;
+  }
+  return null;
+}
+
+function resolveUnit(
+  db: ReturnType<typeof getDb>,
+  unitId: string,
+  fallbackSymbol?: string
+): { id: string; symbol: string } | null {
+  const byId = db.prepare('SELECT id, symbol FROM units WHERE id = ?').get(unitId) as
+    | { id: string; symbol: string }
+    | undefined;
+  if (byId) return byId;
+  const sym = fallbackSymbol?.trim();
+  if (sym) {
+    const match = db
+      .prepare(
+        'SELECT id, symbol FROM units WHERE lower(symbol) = lower(?) OR lower(code) = lower(?) OR lower(name) = lower(?) LIMIT 1'
+      )
+      .get(sym, sym, sym) as { id: string; symbol: string } | undefined;
+    if (match) return match;
+  }
+  return null;
+}
+
 export function upsertItem(
   payload: {
     id?: string;
     itemCode: string;
     itemName: string;
     categoryId: string;
+    categoryCode?: string;
+    categoryType?: string;
+    categoryName?: string;
     unitId: string;
+    unitSymbol?: string;
     hsnCode?: string;
     reorderLevel: number;
     standardRate: number;
     description?: string;
-    conversion?: { fromUnitId: string; toUnitId: string; factor: number; description?: string } | null;
+    conversion?: {
+      fromUnitId: string;
+      fromUnitSymbol?: string;
+      toUnitId: string;
+      toUnitSymbol?: string;
+      factor: number;
+      description?: string;
+    } | null;
   },
   user: AuthUser
 ) {
   return withTransaction((db) => {
     const cleanName = payload.itemName.trim();
-    const catExists = db.prepare('SELECT id FROM categories WHERE id = ?').get(payload.categoryId);
-    if (!catExists) {
+    const resolvedCategoryId = resolveCategoryId(db, payload.categoryId, {
+      categoryCode: payload.categoryCode,
+      categoryType: payload.categoryType,
+      categoryName: payload.categoryName,
+    });
+    if (!resolvedCategoryId) {
       throw new ConflictError('Selected category does not exist. Refresh master data and try again.');
     }
-    const unitExists = db.prepare('SELECT id, symbol FROM units WHERE id = ?').get(payload.unitId) as
-      | { id: string; symbol: string }
-      | undefined;
+    const unitExists = resolveUnit(db, payload.unitId, payload.unitSymbol);
     if (!unitExists) {
       throw new ConflictError('Selected base unit does not exist. Refresh master data and try again.');
     }
@@ -259,8 +314,8 @@ export function upsertItem(
       ).run(
         resolvedItemCode,
         cleanName,
-        payload.categoryId,
-        payload.unitId,
+        resolvedCategoryId,
+        unitExists.id,
         payload.hsnCode?.trim() || null,
         Number.isFinite(payload.reorderLevel) ? Math.max(0, payload.reorderLevel) : 0,
         Number.isFinite(payload.standardRate) ? Math.max(0, payload.standardRate) : 0,
@@ -285,8 +340,8 @@ export function upsertItem(
         itemId,
         resolvedItemCode,
         cleanName,
-        payload.categoryId,
-        payload.unitId,
+        resolvedCategoryId,
+        unitExists.id,
         payload.hsnCode?.trim() || null,
         Number.isFinite(payload.reorderLevel) ? Math.max(0, payload.reorderLevel) : 0,
         Number.isFinite(payload.standardRate) ? Math.max(0, payload.standardRate) : 0,
@@ -300,29 +355,25 @@ export function upsertItem(
     if (payload.conversion === null) {
       db.prepare('DELETE FROM uom_conversions WHERE item_id = ?').run(itemId);
     } else if (payload.conversion && payload.conversion.factor > 0) {
-      if (payload.conversion.fromUnitId === payload.conversion.toUnitId) {
-        throw new ConflictError('Conversion "From" unit and "To" unit must be different.');
-      }
-      const fromUnit = db.prepare('SELECT id, symbol FROM units WHERE id = ?').get(payload.conversion.fromUnitId) as
-        | { id: string; symbol: string }
-        | undefined;
-      const toUnit = db.prepare('SELECT id, symbol FROM units WHERE id = ?').get(payload.conversion.toUnitId) as
-        | { id: string; symbol: string }
-        | undefined;
+      const fromUnit = resolveUnit(db, payload.conversion.fromUnitId, payload.conversion.fromUnitSymbol);
+      const toUnit = resolveUnit(db, payload.conversion.toUnitId, payload.conversion.toUnitSymbol);
       if (!fromUnit || !toUnit) {
         throw new ConflictError('Selected conversion unit does not exist. Refresh master data and try again.');
+      }
+      if (fromUnit.id === toUnit.id) {
+        throw new ConflictError('Conversion "From" unit and "To" unit must be different.');
       }
       db.prepare(
         `INSERT OR REPLACE INTO uom_conversions (id, item_id, from_unit_id, to_unit_id, conversion_factor, description)
          VALUES (COALESCE((SELECT id FROM uom_conversions WHERE item_id = ? AND from_unit_id = ? AND to_unit_id = ?), ?), ?, ?, ?, ?, ?)`
       ).run(
         itemId,
-        payload.conversion.fromUnitId,
-        payload.conversion.toUnitId,
+        fromUnit.id,
+        toUnit.id,
         crypto.randomUUID(),
         itemId,
-        payload.conversion.fromUnitId,
-        payload.conversion.toUnitId,
+        fromUnit.id,
+        toUnit.id,
         payload.conversion.factor,
         payload.conversion.description?.trim() || `1 ${fromUnit.symbol} = ${payload.conversion.factor} ${toUnit.symbol}`
       );
@@ -559,6 +610,10 @@ export function listUsersAndRoles() {
   const users = db
     .prepare(
       `SELECT u.id, u.username, u.email, u.full_name, u.phone, u.is_active, u.last_login_at,
+              COALESCE(u.totp_enabled, 0) AS totp_enabled,
+              COALESCE(u.totp_period, 30) AS totp_period,
+              u.totp_verified_at,
+              (SELECT COUNT(*) FROM user_backup_codes bc WHERE bc.user_id = u.id AND bc.used_at IS NULL) AS backup_codes_remaining,
               d.name AS department_name, u.department_id,
               GROUP_CONCAT(r.name, ', ') AS roles,
               GROUP_CONCAT(r.id, ',') AS role_ids,
@@ -1192,6 +1247,40 @@ export function updateExchangeRate(currencyCode: string, rateToNpr: number, acto
 
     logAudit(db, actor.id, actor.username, 'UPDATE_FX_RATE', 'SETTINGS', currencyCode, `Set ${currencyCode} -> NPR = ${rateToNpr}`);
     return { currencyCode, rateToNpr };
+  });
+}
+
+export function resetUserTwoFactor(userId: string, actor: AuthUser) {
+  return withTransaction((db) => {
+    const target = db.prepare('SELECT id, username FROM users WHERE id = ?').get(userId) as
+      | { id: string; username: string }
+      | undefined;
+    if (!target) {
+      throw new NotFoundError('User account not found');
+    }
+    db.prepare(
+      `UPDATE users SET
+        totp_enabled = 0,
+        totp_secret_enc = NULL,
+        totp_pending_secret_enc = NULL,
+        totp_last_used_step = 0,
+        totp_failed_attempts = 0,
+        totp_locked_until = NULL,
+        totp_verified_at = NULL,
+        updated_at = datetime('now')
+       WHERE id = ?`
+    ).run(userId);
+    db.prepare('DELETE FROM user_backup_codes WHERE user_id = ?').run(userId);
+    logAudit(
+      db,
+      actor.id,
+      actor.username,
+      'RESET_2FA',
+      'AUTH',
+      userId,
+      `Reset authenticator app 2FA for user ${target.username}`
+    );
+    return { id: userId, username: target.username, totpEnabled: false };
   });
 }
 

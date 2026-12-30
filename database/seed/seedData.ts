@@ -28,13 +28,13 @@ export function seedInitialData(db: Database.Database): void {
   const seedTx = db.transaction(() => {
     const defaultPasswordHash = bcrypt.hashSync('Dipen@2026', 10);
 
-    // 1. Departments
+    // 1. Departments (deterministic IDs keep references identical across computers/instances)
     const deptIds = {
-      proc: uid(),
-      store: uid(),
-      prod: uid(),
-      disp: uid(),
-      exec: uid(),
+      proc: 'dept-seed-proc',
+      store: 'dept-seed-store',
+      prod: 'dept-seed-prod',
+      disp: 'dept-seed-disp',
+      exec: 'dept-seed-exec',
     };
     const insertDept = db.prepare(
       'INSERT INTO departments (id, code, name, head_name) VALUES (?, ?, ?, ?)'
@@ -45,13 +45,13 @@ export function seedInitialData(db: Database.Database): void {
     insertDept.run(deptIds.prod, 'DEPT-PROD', 'Manufacturing & Production', 'Prakash Thapa');
     insertDept.run(deptIds.disp, 'DEPT-DISP', 'Logistics & Dispatch', 'Anil Gurung');
 
-    // 2. Roles (5 required ERP roles)
+    // 2. Roles (5 required ERP roles with deterministic IDs)
     const roleIds = {
-      superAdmin: uid(),
-      procurement: uid(),
-      store: uid(),
-      production: uid(),
-      dispatch: uid(),
+      superAdmin: 'role-seed-superadmin',
+      procurement: 'role-seed-procurement',
+      store: 'role-seed-store',
+      production: 'role-seed-production',
+      dispatch: 'role-seed-dispatch',
     };
     const insertRole = db.prepare(
       'INSERT INTO roles (id, code, name, description) VALUES (?, ?, ?, ?)'
@@ -90,7 +90,7 @@ export function seedInitialData(db: Database.Database): void {
       'INSERT INTO permissions (id, code, module, action, description) VALUES (?, ?, ?, ?, ?)'
     );
     for (const [code, module, action, desc] of permCodes) {
-      const id = uid();
+      const id = `perm-seed-${code.toLowerCase()}`;
       permMap[code] = id;
       insertPerm.run(id, code, module, action, desc);
     }
@@ -124,13 +124,18 @@ export function seedInitialData(db: Database.Database): void {
       'DASHBOARD_VIEW', 'INVENTORY_VIEW', 'DISPATCH_MANAGE', 'TENDER_MANAGE', 'REPORT_VIEW',
     ]);
 
-    // 4. Users (5 demo users matching the 5 RBAC roles — deterministic IDs keep tokens valid across serverless cold starts)
+    // 4. Users (10 multi-user accounts with deterministic IDs)
     const userIds = {
       admin: 'usr-seed-admin',
       proc: 'usr-seed-procurement',
       store: 'usr-seed-store',
       prod: 'usr-seed-production',
       disp: 'usr-seed-dispatch',
+      tender: 'usr-seed-tender',
+      inventory: 'usr-seed-inventory',
+      qc: 'usr-seed-qc',
+      logistics: 'usr-seed-logistics',
+      manager: 'usr-seed-manager',
     };
     const insertUser = db.prepare(
       'INSERT INTO users (id, username, email, full_name, password_hash, department_id, phone) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -140,6 +145,11 @@ export function seedInitialData(db: Database.Database): void {
     insertUser.run(userIds.store, 'store', 'store@dipensystem.com', 'Ramesh Shrestha', defaultPasswordHash, deptIds.store, '+977-9801000003');
     insertUser.run(userIds.prod, 'production', 'production@dipensystem.com', 'Prakash Thapa', defaultPasswordHash, deptIds.prod, '+977-9801000004');
     insertUser.run(userIds.disp, 'dispatch', 'dispatch@dipensystem.com', 'Anil Gurung', defaultPasswordHash, deptIds.disp, '+977-9801000005');
+    insertUser.run(userIds.tender, 'tender', 'tender@dipensystem.com', 'Bikash Karki', defaultPasswordHash, deptIds.proc, '+977-9801000006');
+    insertUser.run(userIds.inventory, 'inventory', 'inventory@dipensystem.com', 'Sunita Pokharel', defaultPasswordHash, deptIds.store, '+977-9801000007');
+    insertUser.run(userIds.qc, 'qc', 'qc@dipensystem.com', 'Dr. Meera Dahal', defaultPasswordHash, deptIds.prod, '+977-9801000008');
+    insertUser.run(userIds.logistics, 'logistics', 'logistics@dipensystem.com', 'Rajesh Mandal', defaultPasswordHash, deptIds.disp, '+977-9801000009');
+    insertUser.run(userIds.manager, 'manager', 'manager@dipensystem.com', 'Kabita Bhattarai', defaultPasswordHash, deptIds.exec, '+977-9801000010');
 
     const insertUserRole = db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
     insertUserRole.run(userIds.admin, roleIds.superAdmin);
@@ -147,6 +157,11 @@ export function seedInitialData(db: Database.Database): void {
     insertUserRole.run(userIds.store, roleIds.store);
     insertUserRole.run(userIds.prod, roleIds.production);
     insertUserRole.run(userIds.disp, roleIds.dispatch);
+    insertUserRole.run(userIds.tender, roleIds.procurement);
+    insertUserRole.run(userIds.inventory, roleIds.store);
+    insertUserRole.run(userIds.qc, roleIds.production);
+    insertUserRole.run(userIds.logistics, roleIds.dispatch);
+    insertUserRole.run(userIds.manager, roleIds.superAdmin);
 
     // 5. Exchange Rates
     const insertRate = db.prepare(
@@ -167,14 +182,14 @@ export function seedInitialData(db: Database.Database): void {
     insertSetting.run(uid(), 'BASE_CURRENCY', 'NPR', 'FINANCE', 'Reporting currency code', userIds.admin);
     insertSetting.run(uid(), 'VAT_RATE_PCT', '13', 'FINANCE', 'Standard Nepal VAT rate (%)', userIds.admin);
 
-    // 7. Categories (6 required categories)
+    // 7. Categories (6 required categories with deterministic IDs across computers/instances)
     const catIds = {
-      rm: uid(),
-      pm: uid(),
-      sfg: uid(),
-      fg: uid(),
-      spares: uid(),
-      wastage: uid(),
+      rm: 'cat-seed-rm',
+      pm: 'cat-seed-pm',
+      sfg: 'cat-seed-sfg',
+      fg: 'cat-seed-fg',
+      spares: 'cat-seed-ss',
+      wastage: 'cat-seed-wst',
     };
     const insertCat = db.prepare(
       'INSERT INTO categories (id, code, name, category_type, description) VALUES (?, ?, ?, ?, ?)'
@@ -186,15 +201,15 @@ export function seedInitialData(db: Database.Database): void {
     insertCat.run(catIds.spares, 'CAT-SS', 'Store and Spares', 'Store and Spares', 'Maintenance tools, bearings, belts, and spare parts');
     insertCat.run(catIds.wastage, 'CAT-WST', 'Wastage', 'Wastage', 'Production scrap and recoverable trimmings');
 
-    // 8. Units
+    // 8. Units (deterministic IDs across computers/instances)
     const unitIds = {
-      pcs: uid(),
-      kg: uid(),
-      pkt: uid(),
-      ctn: uid(),
-      ltr: uid(),
-      nos: uid(),
-      roll: uid(),
+      pcs: 'unit-seed-pcs',
+      kg: 'unit-seed-kg',
+      pkt: 'unit-seed-pkt',
+      ctn: 'unit-seed-ctn',
+      ltr: 'unit-seed-ltr',
+      nos: 'unit-seed-nos',
+      roll: 'unit-seed-roll',
     };
     const insertUnit = db.prepare('INSERT INTO units (id, code, name, symbol) VALUES (?, ?, ?, ?)');
     insertUnit.run(unitIds.pcs, 'PCS', 'Pieces', 'PCS');
@@ -205,11 +220,11 @@ export function seedInitialData(db: Database.Database): void {
     insertUnit.run(unitIds.nos, 'NOS', 'Numbers', 'NOS');
     insertUnit.run(unitIds.roll, 'ROLL', 'Roll', 'ROLL');
 
-    // 9. Warehouses
+    // 9. Warehouses (deterministic IDs across computers/instances)
     const whIds = {
-      mainRm: uid(),
-      fgHub: uid(),
-      spareStore: uid(),
+      mainRm: 'wh-seed-rm-01',
+      fgHub: 'wh-seed-fg-01',
+      spareStore: 'wh-seed-ss-01',
     };
     const insertWh = db.prepare(
       'INSERT INTO warehouses (id, code, name, location, manager_name) VALUES (?, ?, ?, ?, ?)'
@@ -218,18 +233,18 @@ export function seedInitialData(db: Database.Database): void {
     insertWh.run(whIds.fgHub, 'WH-FG-01', 'Finished Goods Dispatch Hub', 'Block C, Biratnagar Plant', 'Anil Gurung');
     insertWh.run(whIds.spareStore, 'WH-SS-01', 'Engineering & Spares Vault', 'Block B, Maintenance Bay', 'Bikash Rai');
 
-    // 10. Items
+    // 10. Items (deterministic IDs across computers/instances)
     const itemIds = {
-      hdpe: uid(),
-      ppGranules: uid(),
-      masterbatch: uid(),
-      cartonBox: uid(),
-      innerPouch: uid(),
-      medicalSyringe: uid(),
-      ivSet: uid(),
-      surgicalGloves: uid(),
-      bearingSpare: uid(),
-      polymerScrap: uid(),
+      hdpe: 'item-seed-rm-1001',
+      ppGranules: 'item-seed-rm-1002',
+      masterbatch: 'item-seed-rm-1003',
+      cartonBox: 'item-seed-pm-2001',
+      innerPouch: 'item-seed-pm-2002',
+      medicalSyringe: 'item-seed-fg-3001',
+      ivSet: 'item-seed-fg-3002',
+      surgicalGloves: 'item-seed-fg-3003',
+      bearingSpare: 'item-seed-ss-4001',
+      polymerScrap: 'item-seed-ws-5001',
     };
     const insertItem = db.prepare(
       'INSERT INTO items (id, item_code, item_name, category_id, unit_id, hsn_code, reorder_level, standard_rate, description, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'

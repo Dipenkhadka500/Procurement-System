@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { NotificationProvider } from './contexts/NotificationContext';
@@ -6,26 +6,83 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { AppErrorBoundary, ProtectedRoute } from './routes/ProtectedRoute';
 import { ErpLayout } from './layouts/ErpLayout';
 import { LoginPage } from './modules/auth/LoginPage';
-import { DashboardPage } from './modules/dashboard/DashboardPage';
-import { IndentsPage } from './modules/procurement/IndentsPage';
-import { SuppliersPage } from './modules/suppliers/SuppliersPage';
-import { FreightForwardersPage } from './modules/freight-forwarders/FreightForwardersPage';
-import { QuotationsPage } from './modules/quotations/QuotationsPage';
-import { PurchaseOrdersPage } from './modules/purchase-orders/PurchaseOrdersPage';
-import { PaymentsPage } from './modules/payments/PaymentsPage';
-import { FreightForwarderQuotationsPage } from './modules/freight-forwarders/FreightForwarderQuotationsPage';
-import { ShipmentsPage } from './modules/shipments/ShipmentsPage';
-import { TendersPage } from './modules/tenders/TendersPage';
-import { TenderTrackingPage } from './modules/tenders/TenderTrackingPage';
-import { ItemsPage } from './modules/inventory/ItemsPage';
-import { BomPage } from './modules/bom/BomPage';
-import { ProductionPage } from './modules/production/ProductionPage';
-import { InventoryLedgerPage } from './modules/inventory/InventoryLedgerPage';
-import { ItemLedgerDetailPage } from './modules/inventory/ItemLedgerDetailPage';
-import { GrnPage } from './modules/grn/GrnPage';
-import { DispatchPage } from './modules/dispatch/DispatchPage';
-import { ReportsPage } from './modules/reports/ReportsPage';
-import { UsersAdminPage } from './modules/users/UsersAdminPage';
+
+const DashboardPage = lazy(() =>
+  import('./modules/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const IndentsPage = lazy(() =>
+  import('./modules/procurement/IndentsPage').then((m) => ({ default: m.IndentsPage }))
+);
+const SuppliersPage = lazy(() =>
+  import('./modules/suppliers/SuppliersPage').then((m) => ({ default: m.SuppliersPage }))
+);
+const FreightForwardersPage = lazy(() =>
+  import('./modules/freight-forwarders/FreightForwardersPage').then((m) => ({
+    default: m.FreightForwardersPage,
+  }))
+);
+const QuotationsPage = lazy(() =>
+  import('./modules/quotations/QuotationsPage').then((m) => ({ default: m.QuotationsPage }))
+);
+const PurchaseOrdersPage = lazy(() =>
+  import('./modules/purchase-orders/PurchaseOrdersPage').then((m) => ({
+    default: m.PurchaseOrdersPage,
+  }))
+);
+const PaymentsPage = lazy(() =>
+  import('./modules/payments/PaymentsPage').then((m) => ({ default: m.PaymentsPage }))
+);
+const FreightForwarderQuotationsPage = lazy(() =>
+  import('./modules/freight-forwarders/FreightForwarderQuotationsPage').then((m) => ({
+    default: m.FreightForwarderQuotationsPage,
+  }))
+);
+const ShipmentsPage = lazy(() =>
+  import('./modules/shipments/ShipmentsPage').then((m) => ({ default: m.ShipmentsPage }))
+);
+const TendersPage = lazy(() =>
+  import('./modules/tenders/TendersPage').then((m) => ({ default: m.TendersPage }))
+);
+const TenderTrackingPage = lazy(() =>
+  import('./modules/tenders/TenderTrackingPage').then((m) => ({ default: m.TenderTrackingPage }))
+);
+const ItemsPage = lazy(() =>
+  import('./modules/inventory/ItemsPage').then((m) => ({ default: m.ItemsPage }))
+);
+const BomPage = lazy(() =>
+  import('./modules/bom/BomPage').then((m) => ({ default: m.BomPage }))
+);
+const ProductionPage = lazy(() =>
+  import('./modules/production/ProductionPage').then((m) => ({ default: m.ProductionPage }))
+);
+const InventoryLedgerPage = lazy(() =>
+  import('./modules/inventory/InventoryLedgerPage').then((m) => ({
+    default: m.InventoryLedgerPage,
+  }))
+);
+const ItemLedgerDetailPage = lazy(() =>
+  import('./modules/inventory/ItemLedgerDetailPage').then((m) => ({
+    default: m.ItemLedgerDetailPage,
+  }))
+);
+const GrnPage = lazy(() =>
+  import('./modules/grn/GrnPage').then((m) => ({ default: m.GrnPage }))
+);
+const DispatchPage = lazy(() =>
+  import('./modules/dispatch/DispatchPage').then((m) => ({ default: m.DispatchPage }))
+);
+const ReportsPage = lazy(() =>
+  import('./modules/reports/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+);
+const UsersAdminPage = lazy(() =>
+  import('./modules/users/UsersAdminPage').then((m) => ({ default: m.UsersAdminPage }))
+);
+
+const RouteLoadingFallback: React.FC = () => (
+  <div className="flex min-h-[240px] items-center justify-center text-sm text-slate-600 dark:text-slate-300">
+    Loading module...
+  </div>
+);
 
 const DEFAULT_ROUTE_ORDER: Array<{ path: string; perms: string[] }> = [
   { path: '/dashboard', perms: ['DASHBOARD_VIEW'] },
@@ -61,6 +118,7 @@ export default function App() {
         <NotificationProvider>
         <AuthProvider>
           <BrowserRouter>
+            <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
 
@@ -237,6 +295,7 @@ export default function App() {
 
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </Suspense>
           </BrowserRouter>
         </AuthProvider>
         </NotificationProvider>
