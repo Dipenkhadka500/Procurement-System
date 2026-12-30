@@ -63,7 +63,7 @@ export const tenderImportUploadMiddleware = multer({
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
     if (!allowedImportExtensions.has(ext)) {
-      cb(new BadRequestError('Only .csv, .json, .xlsx, or .xls files are allowed for PPMO data imports'));
+      cb(new BadRequestError('Only .xlsx, .xls, or .csv files are allowed for Excel data imports'));
       return;
     }
     cb(null, true);

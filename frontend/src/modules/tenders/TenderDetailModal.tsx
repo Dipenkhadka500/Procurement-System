@@ -49,6 +49,7 @@ export const TenderDetailModal: React.FC<Props> = ({ tenderId, initialTab = 'ove
   const [previewTarget, setPreviewTarget] = useState<PreviewAttachmentTarget | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [uploadingResultFile, setUploadingResultFile] = useState(false);
+  const [updatingVerification, setUpdatingVerification] = useState(false);
 
   const [editForm, setEditForm] = useState({
     tenderNumber: '',
@@ -254,6 +255,21 @@ export const TenderDetailModal: React.FC<Props> = ({ tenderId, initialTab = 'ove
     }
   };
 
+  const handleUpdateVerification = async (verificationStatus: 'Unverified' | 'Verified' | 'Needs Review') => {
+    if (!detail) return;
+    setUpdatingVerification(true);
+    try {
+      await apiPatch(`/tenders/${detail.id}/verification`, { verificationStatus });
+      notifySuccess('Verification Updated', `${detail.tender_number} marked as ${verificationStatus}`);
+      await loadDetail(detail.id);
+      onUpdated();
+    } catch (err) {
+      notifyError('Verification update failed', err instanceof Error ? err.message : '');
+    } finally {
+      setUpdatingVerification(false);
+    }
+  };
+
   const handleSaveEligibility = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detail) return;
@@ -395,6 +411,22 @@ export const TenderDetailModal: React.FC<Props> = ({ tenderId, initialTab = 'ove
             <span className="rounded border border-[#d8e2dc] bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-green-300">
               Source: {sourceLabel(detail.source_type)}
             </span>
+            <label className="inline-flex items-center gap-1.5 rounded border border-[#d8e2dc] bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-[#1f4236] dark:bg-[#0f241c] dark:text-[#e2ebe6]">
+              <span className="text-slate-500 dark:text-[#9cb3a8]">Verification:</span>
+              <select
+                value={detail.verification_status || 'Unverified'}
+                disabled={updatingVerification}
+                onChange={(e) =>
+                  handleUpdateVerification(e.target.value as 'Unverified' | 'Verified' | 'Needs Review')
+                }
+                aria-label="Tender Verification Status"
+                className="bg-transparent text-[11px] font-semibold outline-none disabled:opacity-60 dark:bg-[#0f241c] dark:text-green-300"
+              >
+                <option value="Unverified">Unverified</option>
+                <option value="Verified">Verified</option>
+                <option value="Needs Review">Needs Review</option>
+              </select>
+            </label>
             {detail.source_url && (
               <a
                 href={detail.source_url}

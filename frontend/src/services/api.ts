@@ -132,8 +132,18 @@ apiClient.interceptors.response.use(
   }
 );
 
+function isActuallyOffline(): boolean {
+  return typeof navigator !== 'undefined' && !navigator.onLine;
+}
+
 function formatApiError(error: unknown): Error {
   if (axios.isAxiosError<ApiEnvelope<unknown>>(error)) {
+    if (!error.response) {
+      if (error.code === 'ECONNABORTED') {
+        return new Error('Request timed out. Check your connection to the server and try again.');
+      }
+      return new Error('Could not reach the ERP server. Please check that the server is running and accessible.');
+    }
     const msg =
       error.response?.data?.message ||
       error.message ||
@@ -150,7 +160,7 @@ function canQueueOffline(url: string, body?: unknown): boolean {
 }
 
 export async function apiGet<T>(url: string, params?: Record<string, unknown>): Promise<T> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+  if (isActuallyOffline()) {
     const cached = loadCachedResponse<T>(url, params);
     if (cached !== null) return cached;
     throw new Error('Offline mode: this module has not been cached yet. Connect once online to download it.');
@@ -162,7 +172,7 @@ export async function apiGet<T>(url: string, params?: Record<string, unknown>): 
   } catch (err) {
     if (isOfflineNetworkFailure(err)) {
       const cached = loadCachedResponse<T>(url, params);
-      if (cached !== null) return cached;
+      if (cached !== null && isActuallyOffline()) return cached;
     }
     throw formatApiError(err);
   }
@@ -178,7 +188,7 @@ function queuedEnvelope<T>(message: string): ApiEnvelope<T> {
 }
 
 export async function apiPost<T>(url: string, body?: unknown): Promise<ApiEnvelope<T>> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine && canQueueOffline(url, body)) {
+  if (isActuallyOffline() && canQueueOffline(url, body)) {
     enqueueOfflineRequest({ method: 'POST', url, body });
     return queuedEnvelope<T>('Saved offline — queued to sync automatically when back online');
   }
@@ -186,7 +196,7 @@ export async function apiPost<T>(url: string, body?: unknown): Promise<ApiEnvelo
     const res = await apiClient.post<ApiEnvelope<T>>(url, body);
     return res.data;
   } catch (err) {
-    if (isOfflineNetworkFailure(err) && canQueueOffline(url, body)) {
+    if (isActuallyOffline() && canQueueOffline(url, body)) {
       enqueueOfflineRequest({ method: 'POST', url, body });
       return queuedEnvelope<T>('Saved offline — queued to sync automatically when back online');
     }
@@ -195,7 +205,7 @@ export async function apiPost<T>(url: string, body?: unknown): Promise<ApiEnvelo
 }
 
 export async function apiPatch<T>(url: string, body?: unknown): Promise<ApiEnvelope<T>> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine && canQueueOffline(url, body)) {
+  if (isActuallyOffline() && canQueueOffline(url, body)) {
     enqueueOfflineRequest({ method: 'PATCH', url, body });
     return queuedEnvelope<T>('Update saved offline — queued to sync automatically when back online');
   }
@@ -203,7 +213,7 @@ export async function apiPatch<T>(url: string, body?: unknown): Promise<ApiEnvel
     const res = await apiClient.patch<ApiEnvelope<T>>(url, body);
     return res.data;
   } catch (err) {
-    if (isOfflineNetworkFailure(err) && canQueueOffline(url, body)) {
+    if (isActuallyOffline() && canQueueOffline(url, body)) {
       enqueueOfflineRequest({ method: 'PATCH', url, body });
       return queuedEnvelope<T>('Update saved offline — queued to sync automatically when back online');
     }
@@ -212,7 +222,7 @@ export async function apiPatch<T>(url: string, body?: unknown): Promise<ApiEnvel
 }
 
 export async function apiDelete<T>(url: string): Promise<ApiEnvelope<T>> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine && canQueueOffline(url)) {
+  if (isActuallyOffline() && canQueueOffline(url)) {
     enqueueOfflineRequest({ method: 'DELETE', url });
     return queuedEnvelope<T>('Delete saved offline — queued to sync automatically when back online');
   }
@@ -220,7 +230,7 @@ export async function apiDelete<T>(url: string): Promise<ApiEnvelope<T>> {
     const res = await apiClient.delete<ApiEnvelope<T>>(url);
     return res.data;
   } catch (err) {
-    if (isOfflineNetworkFailure(err) && canQueueOffline(url)) {
+    if (isActuallyOffline() && canQueueOffline(url)) {
       enqueueOfflineRequest({ method: 'DELETE', url });
       return queuedEnvelope<T>('Delete saved offline — queued to sync automatically when back online');
     }

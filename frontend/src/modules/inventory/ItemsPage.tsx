@@ -71,6 +71,8 @@ export const ItemsPage: React.FC = () => {
   const [importFileName, setImportFileName] = useState('');
   const [headerError, setHeaderError] = useState('');
   const [importing, setImporting] = useState(false);
+  const [savingItem, setSavingItem] = useState(false);
+  const [savingWh, setSavingWh] = useState(false);
 
   const [form, setForm] = useState({
     id: '',
@@ -112,6 +114,14 @@ export const ItemsPage: React.FC = () => {
   }, [loadData]);
 
   const openNewItem = async () => {
+    let activeMaster = master;
+    if (!activeMaster?.categories?.length || !activeMaster?.units?.length) {
+      try {
+        activeMaster = await refreshMaster();
+      } catch {
+        // handled below
+      }
+    }
     let nextCode = '';
     try {
       const res = await apiGet<{ code: string }>('/next-code/item');
@@ -119,27 +129,44 @@ export const ItemsPage: React.FC = () => {
     } catch {
       // backend auto-generates if empty
     }
+    const firstUnit = activeMaster?.units[0]?.id || '';
+    const altUnit = activeMaster?.units.find((u) => u.id !== firstUnit)?.id || firstUnit;
     setForm({
       id: '',
       itemCode: nextCode,
       itemName: '',
-      categoryId: master?.categories[0]?.id || '',
-      unitId: master?.units[0]?.id || '',
+      categoryId: activeMaster?.categories[0]?.id || '',
+      unitId: firstUnit,
       hsnCode: '',
       reorderLevel: 100,
       standardRate: 0,
       description: '',
       enableConversion: false,
-      fromUnitId: master?.units[3]?.id || master?.units[0]?.id || '',
-      toUnitId: master?.units[2]?.id || master?.units[0]?.id || '',
-      factor: 60,
+      fromUnitId: altUnit,
+      toUnitId: firstUnit,
+      factor: 1,
       convDesc: '',
     });
     setItemModal(true);
   };
 
   const openEditItem = (it: ItemMaster) => {
-    const firstConv = it.conversions?.[0];
+    const firstConv = it.conversions?.[0] as
+      | (NonNullable<ItemMaster['conversions']>[number] & {
+          from_unit_id?: string;
+          to_unit_id?: string;
+        })
+      | undefined;
+    const matchedFrom =
+      (firstConv?.from_unit_id && master?.units.find((u) => u.id === firstConv.from_unit_id)?.id) ||
+      (firstConv?.from_unit &&
+        master?.units.find((u) => u.symbol.toLowerCase() === firstConv.from_unit.toLowerCase())?.id) ||
+      master?.units.find((u) => u.id !== it.unit_id)?.id ||
+      it.unit_id;
+    const matchedTo =
+      (firstConv?.to_unit_id && master?.units.find((u) => u.id === firstConv.to_unit_id)?.id) ||
+      it.unit_id;
+
     setForm({
       id: it.id,
       itemCode: it.item_code,
@@ -147,14 +174,13 @@ export const ItemsPage: React.FC = () => {
       categoryId: it.category_id,
       unitId: it.unit_id,
       hsnCode: it.hsn_code || '',
-      reorderLevel: it.reorder_level,
-      standardRate: it.standard_rate || 0,
+      reorderLevel: Number.isFinite(Number(it.reorder_level)) ? Number(it.reorder_level) : 0,
+      standardRate: Number.isFinite(Number(it.standard_rate)) ? Number(it.standard_rate) : 0,
       description: it.description || '',
       enableConversion: Boolean(firstConv),
-      fromUnitId:
-        master?.units.find((u) => u.symbol === firstConv?.from_unit)?.id || master?.units[3]?.id || '',
-      toUnitId: it.unit_id,
-      factor: firstConv?.conversion_factor || 1,
+      fromUnitId: matchedFrom,
+      toUnitId: matchedTo,
+      factor: Number(firstConv?.conversion_factor || 1) > 0 ? Number(firstConv?.conversion_factor || 1) : 1,
       convDesc: firstConv?.description || '',
     });
     setItemModal(true);
@@ -185,56 +211,88 @@ export const ItemsPage: React.FC = () => {
 
   const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingItem) return;
+    const categoryId = form.categoryId || master?.categories[0]?.id || '';
+    const unitId = form.unitId || master?.units[0]?.id || '';
+    const itemName = form.itemName.trim();
+    if (!itemName || !categoryId || !unitId) {
+      notifyError('Missing required fields', 'Enter an item name and ensure Category and Base Unit are selected.');
+      return;
+    }
+    const reorderLevel = Number.isFinite(Number(form.reorderLevel)) ? Math.max(0, Number(form.reorderLevel)) : 0;
+    const standardRate = Number.isFinite(Number(form.standardRate)) ? Math.max(0, Number(form.standardRate)) : 0;
+    const factor = Number.isFinite(Number(form.factor)) ? Number(form.factor) : 0;
+
+    if (form.enableConversion) {
+      if (!form.fromUnitId || !form.toUnitId || form.fromUnitId === form.toUnitId) {
+        notifyError('Invalid conversion rule', 'Choose two different units for the UOM conversion rule.');
+        return;
+      }
+      if (!(factor > 0)) {
+        notifyError('Invalid conversion factor', 'Conversion quantity must be greater than 0.');
+        return;
+      }
+    }
+
+    setSavingItem(true);
     try {
       const fromUnit = master?.units.find((u) => u.id === form.fromUnitId);
       const toUnit = master?.units.find((u) => u.id === form.toUnitId);
       const autoDesc =
         form.convDesc.trim() ||
-        (fromUnit && toUnit ? `1 ${fromUnit.symbol} = ${form.factor} ${toUnit.symbol}` : undefined);
+        (fromUnit && toUnit ? `1 ${fromUnit.symbol} = ${factor} ${toUnit.symbol}` : undefined);
 
-      await apiPost('/items', {
+      const res = await apiPost<{ id: string; itemCode: string }>('/items', {
         id: form.id || undefined,
-        itemCode: form.itemCode,
-        itemName: form.itemName,
-        categoryId: form.categoryId,
-        unitId: form.unitId,
-        hsnCode: form.hsnCode,
-        reorderLevel: form.reorderLevel,
-        standardRate: form.standardRate,
-        description: form.description,
+        itemCode: form.itemCode.trim(),
+        itemName,
+        categoryId,
+        unitId,
+        hsnCode: form.hsnCode.trim(),
+        reorderLevel,
+        standardRate,
+        description: form.description.trim(),
         conversion: form.enableConversion
           ? {
               fromUnitId: form.fromUnitId,
               toUnitId: form.toUnitId,
-              factor: form.factor,
+              factor,
               description: autoDesc,
             }
-          : undefined,
+          : form.id
+            ? null
+            : undefined,
       });
-      notifySuccess('Item Saved', `${form.itemCode} — ${form.itemName}`);
+      notifySuccess(form.id ? 'Item Updated' : 'Item Saved', `${res.data?.itemCode || form.itemCode} — ${itemName}`);
       setItemModal(false);
       await Promise.all([loadData(), refreshMaster()]);
     } catch (err) {
       notifyError('Save failed', err instanceof Error ? err.message : '');
+    } finally {
+      setSavingItem(false);
     }
   };
 
   const handleSaveWarehouse = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingWh) return;
+    setSavingWh(true);
     try {
       await apiPost('/warehouses', {
         id: whForm.id || undefined,
-        code: whForm.code,
-        name: whForm.name,
-        location: whForm.location,
-        managerName: whForm.managerName,
+        code: whForm.code.trim(),
+        name: whForm.name.trim(),
+        location: whForm.location.trim(),
+        managerName: whForm.managerName.trim(),
       });
-      notifySuccess(whForm.id ? 'Warehouse Updated' : 'Warehouse Added', whForm.name);
+      notifySuccess(whForm.id ? 'Warehouse Updated' : 'Warehouse Added', whForm.name.trim());
       setWhModal(false);
       setWhForm({ id: '', code: '', name: '', location: '', managerName: '' });
       await Promise.all([loadData(), refreshMaster()]);
     } catch (err) {
       notifyError('Failed to save warehouse', err instanceof Error ? err.message : '');
+    } finally {
+      setSavingWh(false);
     }
   };
 
@@ -825,9 +883,10 @@ export const ItemsPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
+              disabled={savingItem}
+              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] disabled:opacity-60 dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
-              Save Item
+              {savingItem ? 'Saving...' : 'Save Item'}
             </button>
           </div>
         </form>
@@ -1017,9 +1076,10 @@ export const ItemsPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700 dark:hover:bg-emerald-600"
+              disabled={savingWh}
+              className="rounded-lg bg-[#0d2b22] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143c30] disabled:opacity-60 dark:bg-emerald-700 dark:hover:bg-emerald-600"
             >
-              {whForm.id ? 'Update Warehouse' : 'Create Warehouse'}
+              {savingWh ? 'Saving...' : whForm.id ? 'Update Warehouse' : 'Create Warehouse'}
             </button>
           </div>
         </form>

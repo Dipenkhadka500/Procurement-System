@@ -25,13 +25,16 @@ function isAllowedOrigin(origin: string | undefined, hostHeader: string | undefi
     return true;
   }
 
-  // Allow same host (including Vercel custom domains and preview URLs)
+  // Allow same host (including reverse proxies, LAN hosts, custom domains, and preview URLs)
+  const normalizeHost = (raw: string) =>
+    raw.trim().toLowerCase().replace(/:(80|443)$/, '');
   if (hostHeader) {
+    const normalizedOriginHost = normalizeHost(originHost);
     const allowedHosts = hostHeader
       .split(',')
-      .map((h) => h.trim().toLowerCase())
+      .map(normalizeHost)
       .filter(Boolean);
-    if (allowedHosts.includes(originHost)) {
+    if (allowedHosts.includes(normalizedOriginHost)) {
       return true;
     }
   }
@@ -67,7 +70,7 @@ export function createBackendApp() {
       typeof req.headers['x-forwarded-host'] === 'string'
         ? req.headers['x-forwarded-host']
         : undefined;
-    const host = forwardedHost || req.headers.host;
+    const host = [forwardedHost, req.headers.host].filter(Boolean).join(',');
 
     cors({
       origin: (origin, callback) => {
@@ -85,6 +88,13 @@ export function createBackendApp() {
 
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
+
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+  });
 
   app.use('/api', apiRoutes);
   app.use(errorHandler);

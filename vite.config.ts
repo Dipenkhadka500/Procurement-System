@@ -88,26 +88,13 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: ({ url, request }) =>
-                url.pathname.startsWith('/api/') && request.method === 'GET',
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'dipen-api-get-cache',
-                networkTimeoutSeconds: 4,
-                expiration: {
-                  maxEntries: 120,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
-                },
-                cacheableResponse: {
-                  statuses: [200],
-                },
-              },
+              urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+              handler: 'NetworkOnly',
             },
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

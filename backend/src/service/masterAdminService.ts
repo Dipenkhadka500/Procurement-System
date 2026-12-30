@@ -90,15 +90,15 @@ export function upsertSupplier(
 ) {
   return withTransaction((db) => {
     if (payload.id) {
-      db.prepare(
+      const info = db.prepare(
         `UPDATE suppliers SET
           supplier_code = ?, name = ?, pan_number = ?, gst_number = ?, contact_person = ?,
           phone = ?, email = ?, country = ?, address = ?, payment_terms = ?, currency = ?,
           lead_time_days = ?, updated_at = datetime('now')
          WHERE id = ?`
       ).run(
-        payload.supplierCode,
-        payload.name,
+        payload.supplierCode.trim(),
+        payload.name.trim(),
         payload.panNumber || null,
         payload.gstNumber || null,
         payload.contactPerson,
@@ -111,6 +111,9 @@ export function upsertSupplier(
         payload.leadTimeDays,
         payload.id
       );
+      if (info.changes === 0) {
+        throw new NotFoundError('Supplier not found. Refresh the page and try again.');
+      }
       logAudit(db, user.id, user.username, 'UPDATE_SUPPLIER', 'MASTER', payload.id, `Updated supplier ${payload.name}`);
       return { id: payload.id };
     }
@@ -158,9 +161,12 @@ export function upsertFreightForwarder(
 ) {
   return withTransaction((db) => {
     if (payload.id) {
-      db.prepare(
+      const info = db.prepare(
         `UPDATE freight_forwarders SET code = ?, name = ?, address = ?, contact_person = ?, phone = ?, email = ?, updated_at = datetime('now') WHERE id = ?`
-      ).run(payload.code, payload.name, payload.address, payload.contactPerson, payload.phone, payload.email, payload.id);
+      ).run(payload.code.trim(), payload.name.trim(), payload.address, payload.contactPerson, payload.phone, payload.email, payload.id);
+      if (info.changes === 0) {
+        throw new NotFoundError('Freight forwarder not found. Refresh the page and try again.');
+      }
       logAudit(db, user.id, user.username, 'UPDATE_FORWARDER', 'MASTER', payload.id, `Updated forwarder ${payload.name}`);
       return { id: payload.id };
     }
@@ -212,52 +218,100 @@ export function upsertItem(
     reorderLevel: number;
     standardRate: number;
     description?: string;
-    conversion?: { fromUnitId: string; toUnitId: string; factor: number; description?: string };
+    conversion?: { fromUnitId: string; toUnitId: string; factor: number; description?: string } | null;
   },
   user: AuthUser
 ) {
   return withTransaction((db) => {
-    let itemId = payload.id;
+    const cleanName = payload.itemName.trim();
+    const catExists = db.prepare('SELECT id FROM categories WHERE id = ?').get(payload.categoryId);
+    if (!catExists) {
+      throw new ConflictError('Selected category does not exist. Refresh master data and try again.');
+    }
+    const unitExists = db.prepare('SELECT id, symbol FROM units WHERE id = ?').get(payload.unitId) as
+      | { id: string; symbol: string }
+      | undefined;
+    if (!unitExists) {
+      throw new ConflictError('Selected base unit does not exist. Refresh master data and try again.');
+    }
+
+    let itemId = payload.id?.trim() || undefined;
     let resolvedItemCode = payload.itemCode?.trim() || '';
     if (itemId) {
+      const existing = db.prepare('SELECT id, item_code FROM items WHERE id = ?').get(itemId) as
+        | { id: string; item_code: string }
+        | undefined;
+      if (!existing) {
+        throw new NotFoundError('Item not found. Refresh the item list and try again.');
+      }
+      if (!resolvedItemCode) {
+        resolvedItemCode = existing.item_code;
+      }
+      const dup = db
+        .prepare('SELECT id FROM items WHERE item_code = ? AND id != ?')
+        .get(resolvedItemCode, itemId) as { id: string } | undefined;
+      if (dup) {
+        throw new ConflictError(`Item code "${resolvedItemCode}" is already used by another item.`);
+      }
+
       db.prepare(
         `UPDATE items SET item_code = ?, item_name = ?, category_id = ?, unit_id = ?, hsn_code = ?, reorder_level = ?, standard_rate = ?, description = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?`
       ).run(
         resolvedItemCode,
-        payload.itemName,
+        cleanName,
         payload.categoryId,
         payload.unitId,
-        payload.hsnCode || null,
-        payload.reorderLevel,
-        payload.standardRate,
-        payload.description || null,
+        payload.hsnCode?.trim() || null,
+        Number.isFinite(payload.reorderLevel) ? Math.max(0, payload.reorderLevel) : 0,
+        Number.isFinite(payload.standardRate) ? Math.max(0, payload.standardRate) : 0,
+        payload.description?.trim() || null,
         user.id,
         itemId
       );
       logAudit(db, user.id, user.username, 'UPDATE_ITEM', 'MASTER', itemId, `Updated item ${resolvedItemCode}`);
     } else {
       itemId = crypto.randomUUID();
-      resolvedItemCode = payload.itemCode?.trim() || nextMasterCode(db, 'items', 'item_code', 'ITM', 4);
+      resolvedItemCode = resolvedItemCode || nextMasterCode(db, 'items', 'item_code', 'ITM', 4);
+      const dup = db
+        .prepare('SELECT id FROM items WHERE item_code = ?')
+        .get(resolvedItemCode) as { id: string } | undefined;
+      if (dup) {
+        throw new ConflictError(`Item code "${resolvedItemCode}" already exists. Choose a unique code or leave it blank to auto-generate.`);
+      }
       db.prepare(
         `INSERT INTO items (id, item_code, item_name, category_id, unit_id, hsn_code, reorder_level, standard_rate, description, created_by, updated_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         itemId,
         resolvedItemCode,
-        payload.itemName,
+        cleanName,
         payload.categoryId,
         payload.unitId,
-        payload.hsnCode || null,
-        payload.reorderLevel,
-        payload.standardRate,
-        payload.description || null,
+        payload.hsnCode?.trim() || null,
+        Number.isFinite(payload.reorderLevel) ? Math.max(0, payload.reorderLevel) : 0,
+        Number.isFinite(payload.standardRate) ? Math.max(0, payload.standardRate) : 0,
+        payload.description?.trim() || null,
         user.id,
         user.id
       );
       logAudit(db, user.id, user.username, 'CREATE_ITEM', 'MASTER', itemId, `Created item ${resolvedItemCode}`);
     }
 
-    if (payload.conversion && payload.conversion.factor > 0) {
+    if (payload.conversion === null) {
+      db.prepare('DELETE FROM uom_conversions WHERE item_id = ?').run(itemId);
+    } else if (payload.conversion && payload.conversion.factor > 0) {
+      if (payload.conversion.fromUnitId === payload.conversion.toUnitId) {
+        throw new ConflictError('Conversion "From" unit and "To" unit must be different.');
+      }
+      const fromUnit = db.prepare('SELECT id, symbol FROM units WHERE id = ?').get(payload.conversion.fromUnitId) as
+        | { id: string; symbol: string }
+        | undefined;
+      const toUnit = db.prepare('SELECT id, symbol FROM units WHERE id = ?').get(payload.conversion.toUnitId) as
+        | { id: string; symbol: string }
+        | undefined;
+      if (!fromUnit || !toUnit) {
+        throw new ConflictError('Selected conversion unit does not exist. Refresh master data and try again.');
+      }
       db.prepare(
         `INSERT OR REPLACE INTO uom_conversions (id, item_id, from_unit_id, to_unit_id, conversion_factor, description)
          VALUES (COALESCE((SELECT id FROM uom_conversions WHERE item_id = ? AND from_unit_id = ? AND to_unit_id = ?), ?), ?, ?, ?, ?, ?)`
@@ -270,7 +324,7 @@ export function upsertItem(
         payload.conversion.fromUnitId,
         payload.conversion.toUnitId,
         payload.conversion.factor,
-        payload.conversion.description || `1 ${payload.conversion.fromUnitId} = ${payload.conversion.factor}`
+        payload.conversion.description?.trim() || `1 ${fromUnit.symbol} = ${payload.conversion.factor} ${toUnit.symbol}`
       );
     }
 
@@ -451,9 +505,12 @@ export function createWarehouse(
 ) {
   return withTransaction((db) => {
     if (payload.id) {
-      db.prepare(
+      const info = db.prepare(
         `UPDATE warehouses SET code = ?, name = ?, location = ?, manager_name = ?, updated_at = datetime('now') WHERE id = ?`
-      ).run(payload.code, payload.name, payload.location, payload.managerName || null, payload.id);
+      ).run(payload.code.trim(), payload.name.trim(), payload.location.trim(), payload.managerName?.trim() || null, payload.id);
+      if (info.changes === 0) {
+        throw new NotFoundError('Warehouse not found. Refresh the warehouse list and try again.');
+      }
       logAudit(db, user.id, user.username, 'UPDATE_WAREHOUSE', 'MASTER', payload.id, `Updated warehouse ${payload.name}`);
       return { id: payload.id };
     }

@@ -10,7 +10,7 @@ import { getUploadFilePath, uploadMiddleware, tenderImportUploadMiddleware } fro
 import { logAudit, peekNextCode } from '../util/sequence.ts';
 import * as procurementService from '../service/procurementService.ts';
 import * as tenderService from '../service/tenderService.ts';
-import * as ppmoSyncService from '../service/ppmoSyncService.ts';
+import * as tenderExcelService from '../service/tenderExcelService.ts';
 import * as operationsService from '../service/operationsService.ts';
 import * as inventoryService from '../service/inventoryService.ts';
 import * as dashboardReportService from '../service/dashboardReportService.ts';
@@ -694,101 +694,404 @@ router.patch(
   })
 );
 
+// ---- Direct Excel Integration & Competitor Bidding Intelligence ----
+
 router.get(
-  '/tenders/sync/settings',
+  '/tenders/excel/summary',
   authenticate,
   requirePermission('TENDER_MANAGE'),
   asyncHandler((_req, res) => {
-    sendSuccess(res, tenderService.getSyncSettings());
+    sendSuccess(res, tenderExcelService.getExcelSummary());
+  })
+);
+
+router.get(
+  '/tenders/excel/settings',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, tenderExcelService.getExcelSettings());
   })
 );
 
 router.patch(
-  '/tenders/sync/settings',
+  '/tenders/excel/settings',
   authenticate,
   requirePermission('USER_ADMIN'),
-  asyncHandler(async (req, res) => {
-    const schema = z.object({
-      ppmoFeedUrl: z.string().optional(),
-      ppmoResultsUrl: z.string().optional(),
-      apiKeyHeaderName: z.string().optional(),
-      authorizedFeedHosts: z.string().optional(),
-      connectorMode: z.enum(['AUTO', 'OFFICIAL_API', 'PUBLIC_FEED']).optional(),
-      tenderSyncIntervalMin: z.number().int().min(5).max(1440),
-      resultSyncIntervalMin: z.number().int().min(15).max(1440),
-      autoSyncEnabled: z.boolean(),
-      maxRetries: z.number().int().min(0).max(5),
-    });
-    const updated = await tenderService.updateSyncSettings(schema.parse(req.body), req.user!);
-    sendSuccess(res, updated, 'PPMO sync configuration saved');
-  })
-);
-
-router.get(
-  '/tenders/sync/logs',
-  authenticate,
-  requirePermission('TENDER_MANAGE'),
   asyncHandler((req, res) => {
-    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 40;
-    sendSuccess(res, tenderService.listSyncLogs(Number.isFinite(limit) ? limit : 40));
-  })
-);
-
-router.post(
-  '/tenders/sync/run',
-  authenticate,
-  requirePermission('TENDER_MANAGE'),
-  asyncHandler(async (req, res) => {
     const schema = z.object({
-      syncType: z.enum(['TENDERS_AMENDMENTS', 'RESULTS']).default('TENDERS_AMENDMENTS'),
+      companyHeading: z.string().min(2).max(160).optional(),
+      activeFiscalYear: z.string().min(2).max(40).optional(),
+      defaultVatRate: z.number().min(0).max(50).optional(),
+      defaultEvaluationMethod: z.enum(['lowest_price', 'average_rate']).optional(),
     });
-    const { syncType } = schema.parse(req.body || {});
-    const result = await ppmoSyncService.runPpmoSync(syncType, req.user!);
-    sendSuccess(res, result, result.message);
+    sendSuccess(
+      res,
+      tenderExcelService.updateExcelSettings(schema.parse(req.body), req.user!),
+      'Excel settings updated'
+    );
   })
 );
 
 router.post(
-  '/tenders/import',
+  '/tenders/excel/import/analyze',
   authenticate,
   requirePermission('TENDER_MANAGE'),
   tenderImportUploadMiddleware.single('file'),
   asyncHandler((req, res) => {
-    const syncTypeRaw = typeof req.body?.syncType === 'string' ? req.body.syncType : 'FILE_IMPORT';
-    const syncType: ppmoSyncService.SyncType =
-      syncTypeRaw === 'RESULTS' ? 'RESULTS' : syncTypeRaw === 'TENDERS_AMENDMENTS' ? 'TENDERS_AMENDMENTS' : 'FILE_IMPORT';
-
-    let notices: ppmoSyncService.NormalizedNotice[] = [];
-    let sourceName = 'Official PPMO File Import';
-
-    if (req.file) {
-      notices = ppmoSyncService.parseUploadedNoticeBuffer(req.file.buffer, req.file.originalname);
-      sourceName = `File Import (${req.file.originalname})`;
-    } else if (typeof req.body?.rawText === 'string' && req.body.rawText.trim()) {
-      notices = ppmoSyncService.parseRawNoticesText(req.body.rawText);
-      sourceName = 'Pasted Official Notice Feed';
-    } else {
-      throw new BadRequestError('Upload a .csv, .json, or .xlsx file or paste official notice data.');
+    if (!req.file) {
+      throw new BadRequestError('Please upload an Excel (.xlsx, .xls) or CSV file.');
     }
-
-    if (notices.length === 0) {
-      throw new BadRequestError('No valid tender notices were found in the supplied data.');
-    }
-
-    const summary = ppmoSyncService.ingestNotices(notices, {
-      dataSource: 'PPMO_FILE_IMPORT',
-      syncType,
-      sourceName,
-      user: req.user!,
-    });
+    const analysis = tenderExcelService.analyzeExcelUpload(
+      req.file.buffer,
+      req.file.originalname,
+      req.user!
+    );
     sendSuccess(
       res,
-      summary,
-      `Imported ${summary.inserted} new, updated ${summary.updated}, skipped ${summary.duplicatesSkipped} unchanged notice(s).`,
+      analysis,
+      `Analyzed ${analysis.totalRows} row(s): ${analysis.newCount} new tender(s), ${analysis.updatedCount} updated, ${analysis.quoteNewCount} new quote(s), ${analysis.invalidCount} invalid, ${analysis.manualReviewCount} manual review.`,
+      200
+    );
+  })
+);
+
+router.post(
+  '/tenders/excel/import/:jobId/commit',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const result = tenderExcelService.commitExcelImportJob(String(req.params.jobId), req.user!);
+    sendSuccess(
+      res,
+      result,
+      `Import ${result.jobCode} committed: +${result.tendersInserted}/~${result.tendersUpdated} tenders, +${result.quotesInserted}/~${result.quotesUpdated} quotes.`,
       201
     );
   })
 );
+
+router.post(
+  '/tenders/excel/import/:jobId/rollback',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const result = tenderExcelService.rollbackExcelImportJob(String(req.params.jobId), req.user!);
+    sendSuccess(res, result, `Import ${result.jobCode} rolled back (${result.revertedCount} record(s) restored).`);
+  })
+);
+
+router.get(
+  '/tenders/excel/import/jobs',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 40;
+    sendSuccess(res, tenderExcelService.listExcelImportJobs(Number.isFinite(limit) ? limit : 40));
+  })
+);
+
+router.get(
+  '/tenders/excel/import/jobs/:jobId',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(res, tenderExcelService.getExcelImportJobDetail(String(req.params.jobId)));
+  })
+);
+
+router.post(
+  '/tenders/excel/export',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      format: z.enum(['bhi6', 'simple16']).default('bhi6'),
+      fiscalYear: z.string().max(40).optional(),
+      tenderStatus: z.string().max(60).optional(),
+      publicEntity: z.string().max(120).optional(),
+      province: z.string().max(80).optional(),
+      product: z.string().max(80).optional(),
+      procurementType: z.string().max(60).optional(),
+      submittedYn: z.enum(['Y', 'N']).optional(),
+      bidYn: z.enum(['Y', 'N']).optional(),
+      dateFrom: z.string().max(20).optional(),
+      dateTo: z.string().max(20).optional(),
+    });
+    const parsed = schema.parse(req.body || {});
+    const result =
+      parsed.format === 'simple16'
+        ? await tenderExcelService.exportSimple16ColWorkbook(parsed, req.user!, false)
+        : await tenderExcelService.exportBhi6SheetWorkbook(parsed, req.user!, false);
+
+    const safeFile = result.fileName.replace(/[\r\n"]/g, '_');
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFile}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Export-File-Name', safeFile);
+    res.setHeader('X-Export-Record-Count', String(result.recordCount));
+    res.setHeader('Access-Control-Expose-Headers', 'X-Export-File-Name, X-Export-Record-Count, Content-Disposition');
+    res.status(200).send(result.buffer);
+  })
+);
+
+router.get(
+  '/tenders/excel/template',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler(async (req, res) => {
+    const format = req.query.format === 'simple16' ? 'simple16' : 'bhi6';
+    const result =
+      format === 'simple16'
+        ? await tenderExcelService.exportSimple16ColWorkbook({}, req.user!, true)
+        : await tenderExcelService.exportBhi6SheetWorkbook({}, req.user!, true);
+    const safeFile = result.fileName.replace(/[\r\n"]/g, '_');
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFile}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Export-File-Name', safeFile);
+    res.setHeader('Access-Control-Expose-Headers', 'X-Export-File-Name, Content-Disposition');
+    res.status(200).send(result.buffer);
+  })
+);
+
+router.get(
+  '/tenders/excel/export/jobs',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 40;
+    sendSuccess(res, tenderExcelService.listExcelExportJobs(Number.isFinite(limit) ? limit : 40));
+  })
+);
+
+router.get(
+  '/tenders/excel/sync-logs',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 60;
+    sendSuccess(res, tenderExcelService.listExcelSyncLogs(Number.isFinite(limit) ? limit : 60));
+  })
+);
+
+router.get(
+  '/tenders/excel/history',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 40;
+    sendSuccess(res, tenderExcelService.listExchangeHistory(Number.isFinite(limit) ? limit : 40));
+  })
+);
+
+router.get(
+  '/tenders/excel/mappings',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, tenderExcelService.listColumnMappings());
+  })
+);
+
+router.patch(
+  '/tenders/excel/mappings',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      id: z.string().min(1),
+      erpField: z.string().min(1).max(80),
+      notes: z.string().max(240).optional(),
+    });
+    sendSuccess(
+      res,
+      tenderExcelService.updateColumnMapping(schema.parse(req.body), req.user!),
+      'Column mapping updated'
+    );
+  })
+);
+
+router.get(
+  '/tenders/excel/templates',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, tenderExcelService.listTemplateVersions());
+  })
+);
+
+router.post(
+  '/tenders/excel/templates',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  tenderImportUploadMiddleware.single('file'),
+  asyncHandler(async (req, res) => {
+    if (!req.file) {
+      throw new BadRequestError('Please upload an .xlsx or .xls template file.');
+    }
+    const kind =
+      req.body?.templateKind === 'SIMPLE_16COL'
+        ? 'SIMPLE_16COL'
+        : req.body?.templateKind === 'BHI_6SHEET'
+          ? 'BHI_6SHEET'
+          : undefined;
+    const saved = await tenderExcelService.saveTemplateVersion(
+      req.file.buffer,
+      req.file.originalname,
+      {
+        templateName: typeof req.body?.templateName === 'string' ? req.body.templateName : undefined,
+        templateKind: kind,
+        notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+      },
+      req.user!
+    );
+    sendSuccess(res, saved, 'Template version uploaded and activated', 201);
+  })
+);
+
+router.patch(
+  '/tenders/excel/templates/:id/activate',
+  authenticate,
+  requirePermission('USER_ADMIN'),
+  asyncHandler((req, res) => {
+    sendSuccess(
+      res,
+      tenderExcelService.activateTemplateVersion(String(req.params.id), req.user!),
+      'Template version activated'
+    );
+  })
+);
+
+router.get(
+  '/tenders/excel/reports/:reportKey',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+    const data = tenderExcelService.generateInModuleTenderReport(String(req.params.reportKey), {
+      dateFrom: str(req.query.dateFrom),
+      dateTo: str(req.query.dateTo),
+      category: str(req.query.category),
+      province: str(req.query.province),
+      district: str(req.query.district),
+      organization: str(req.query.organization),
+      verificationStatus: str(req.query.verificationStatus),
+    });
+    sendSuccess(res, data);
+  })
+);
+
+router.get(
+  '/tenders/quotes/all',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((_req, res) => {
+    sendSuccess(res, tenderExcelService.listBidderQuotes());
+  })
+);
+
+router.get(
+  '/tenders/:id/quotes',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(res, tenderExcelService.listBidderQuotes(String(req.params.id)));
+  })
+);
+
+router.post(
+  '/tenders/:id/quotes',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const itemSchema = z.object({
+      itemName: z.string().min(1),
+      unitName: z.string().optional().nullable(),
+      qty: z.number().min(0),
+      rate: z.number().min(0),
+    });
+    const schema = z.object({
+      bidderName: z.string().min(1),
+      expiryDate: z.string().optional().nullable(),
+      unitName: z.string().optional().nullable(),
+      qty: z.number().min(0).optional(),
+      rate: z.number().min(0).optional(),
+      vatIncluded: z.boolean().optional(),
+      vatRate: z.number().min(0).max(50).optional(),
+      supplierRate: z.number().min(0).optional().nullable(),
+      billingAmt: z.number().min(0).optional().nullable(),
+      groupLabel: z.string().optional().nullable(),
+      officialResult: z.string().optional().nullable(),
+      tenderType: z.string().optional().nullable(),
+      loiLoaStatus: z.string().optional().nullable(),
+      pgStatus: z.string().optional().nullable(),
+      quoteStatus: z.string().optional().nullable(),
+      verifyStatus: z.string().optional().nullable(),
+      includeInCalc: z.boolean().optional(),
+      notes: z.string().optional().nullable(),
+      items: z.array(itemSchema).optional(),
+    });
+    sendSuccess(
+      res,
+      tenderExcelService.saveBidderQuote(String(req.params.id), schema.parse(req.body), req.user!),
+      'Bidder quote saved & rankings recalculated',
+      201
+    );
+  })
+);
+
+router.delete(
+  '/tenders/:id/quotes/:quoteId',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    sendSuccess(
+      res,
+      tenderExcelService.deleteBidderQuote(String(req.params.id), String(req.params.quoteId), req.user!),
+      'Bidder quote deleted'
+    );
+  })
+);
+
+router.post(
+  '/tenders/:id/quotes/recalculate',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      evaluationMethod: z.enum(['lowest_price', 'average_rate']).optional(),
+    });
+    const parsed = schema.parse(req.body || {});
+    sendSuccess(
+      res,
+      tenderExcelService.recalculateTenderQuotes(String(req.params.id), parsed.evaluationMethod),
+      'Bidder rankings recalculated'
+    );
+  })
+);
+
+router.patch(
+  '/tenders/:id/verification',
+  authenticate,
+  requirePermission('TENDER_MANAGE'),
+  asyncHandler((req, res) => {
+    const schema = z.object({
+      verificationStatus: z.enum(['Unverified', 'Verified', 'Needs Review']),
+    });
+    const parsed = schema.parse(req.body);
+    sendSuccess(
+      res,
+      tenderExcelService.updateTenderVerificationStatus(
+        String(req.params.id),
+        parsed.verificationStatus,
+        req.user!
+      ),
+      'Verification status updated'
+    );
+  })
+);
+
 
 router.get(
   '/tenders/detail/:id',
@@ -1199,10 +1502,16 @@ router.post(
           factor: z.number().positive(),
           description: z.string().optional(),
         })
+        .nullable()
         .optional(),
     });
     const parsed = schema.parse(req.body);
-    sendSuccess(res, masterAdminService.upsertItem(parsed, req.user!), 'Item saved successfully', 201);
+    sendSuccess(
+      res,
+      masterAdminService.upsertItem(parsed, req.user!),
+      parsed.id ? 'Item updated successfully' : 'Item created successfully',
+      parsed.id ? 200 : 201
+    );
   })
 );
 

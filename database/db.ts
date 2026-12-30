@@ -459,10 +459,60 @@ function runMigrations(db: Database.Database): void {
       updated_by TEXT,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS tender_export_history (
+      id TEXT PRIMARY KEY,
+      export_type TEXT NOT NULL CHECK (export_type IN ('PPMO_LIVE', 'BLANK_TEMPLATE', 'REGISTER_BACKUP')),
+      source_name TEXT NOT NULL,
+      source_url TEXT,
+      status TEXT NOT NULL CHECK (status IN ('SUCCESS', 'NOT_CONFIGURED', 'FAILED')),
+      records_exported INTEGER NOT NULL DEFAULT 0,
+      file_name TEXT,
+      error_message TEXT,
+      exported_by TEXT,
+      exported_by_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tender_import_batches (
+      id TEXT PRIMARY KEY,
+      batch_code TEXT NOT NULL UNIQUE,
+      file_name TEXT NOT NULL,
+      sheet_name TEXT,
+      source_label TEXT NOT NULL DEFAULT 'PPMO Excel Upload',
+      status TEXT NOT NULL DEFAULT 'PREVIEWED' CHECK (status IN ('PREVIEWED', 'COMMITTED', 'CANCELLED', 'FAILED')),
+      total_rows INTEGER NOT NULL DEFAULT 0,
+      new_count INTEGER NOT NULL DEFAULT 0,
+      updated_count INTEGER NOT NULL DEFAULT 0,
+      amended_count INTEGER NOT NULL DEFAULT 0,
+      duplicate_count INTEGER NOT NULL DEFAULT 0,
+      invalid_count INTEGER NOT NULL DEFAULT 0,
+      warnings_json TEXT NOT NULL DEFAULT '[]',
+      preview_rows_json TEXT NOT NULL DEFAULT '[]',
+      imported_by TEXT,
+      imported_by_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      committed_at TEXT
+    );
   `);
 
   ensureColumn(db, 'tender_sync_settings', 'connector_mode', "TEXT NOT NULL DEFAULT 'AUTO'");
+  ensureColumn(db, 'tenders', 'quantity', 'REAL');
+  ensureColumn(db, 'tenders', 'unit_name', 'TEXT');
+  ensureColumn(db, 'tenders', 'procurement_type', 'TEXT');
+  ensureColumn(db, 'tenders', 'sample_status', 'TEXT');
+  ensureColumn(db, 'tenders', 'delivery_location', 'TEXT');
+  ensureColumn(db, 'tenders', 'verification_status', "TEXT NOT NULL DEFAULT 'Unverified'");
+  ensureColumn(db, 'tenders', 'original_payload_json', 'TEXT');
+  ensureColumn(db, 'tenders', 'import_batch_id', 'TEXT');
   ensureColumn(db, 'tender_govt_records', 'tender_type', "TEXT NOT NULL DEFAULT 'BOQ'");
+  ensureColumn(db, 'tender_govt_records', 'quantity', 'REAL');
+  ensureColumn(db, 'tender_govt_records', 'unit_name', 'TEXT');
+  ensureColumn(db, 'tender_govt_records', 'procurement_type', 'TEXT');
+  ensureColumn(db, 'tender_govt_records', 'sample_status', 'TEXT');
+  ensureColumn(db, 'tender_govt_records', 'delivery_location', 'TEXT');
+  ensureColumn(db, 'tender_govt_records', 'verification_status', "TEXT NOT NULL DEFAULT 'Unverified'");
+  ensureColumn(db, 'tender_govt_records', 'import_batch_id', 'TEXT');
   ensureColumn(db, 'tender_bids', 'bid_item_id', 'TEXT');
   ensureColumn(db, 'tender_bids', 'bid_item_name', 'TEXT');
   ensureColumn(db, 'tender_bids', 'bid_unit_name', 'TEXT');
@@ -488,6 +538,284 @@ function runMigrations(db: Database.Database): void {
   ensureColumn(db, 'tender_tracking', 'dispatch_attachment_name', 'TEXT');
   ensureColumn(db, 'tender_tracking', 'dispatch_attachment_stored', 'TEXT');
   ensureColumn(db, 'tender_tracking', 'dispatch_attachment_mime', 'TEXT');
+
+  // ==================== BHI EXCEL INTELLIGENCE & COMPETITOR BIDDING SCHEMA ====================
+  ensureColumn(db, 'tenders', 'product_name', 'TEXT');
+  ensureColumn(db, 'tenders', 'submission_time', 'TEXT');
+  ensureColumn(db, 'tenders', 'submitted_yn', 'TEXT');
+  ensureColumn(db, 'tenders', 'submission_date', 'TEXT');
+  ensureColumn(db, 'tenders', 'bid_yn', 'TEXT');
+  ensureColumn(db, 'tenders', 'muchulka', 'TEXT');
+  ensureColumn(db, 'tenders', 'supplier_direct', 'TEXT');
+  ensureColumn(db, 'tenders', 'supplier_rate', 'REAL');
+  ensureColumn(db, 'tenders', 'ns_status', 'TEXT');
+  ensureColumn(db, 'tenders', 'conditions', 'TEXT');
+  ensureColumn(db, 'tenders', 'bg_status', 'TEXT');
+  ensureColumn(db, 'tenders', 'bv_status', 'TEXT');
+  ensureColumn(db, 'tenders', 'dispatch_status', 'TEXT');
+  ensureColumn(db, 'tenders', 'evaluation_method', "TEXT NOT NULL DEFAULT 'lowest_price'");
+  ensureColumn(db, 'tenders', 'vat_rate', 'REAL NOT NULL DEFAULT 13');
+  ensureColumn(db, 'tenders', 'excel_source_sheet', 'TEXT');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS tender_excel_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      company_heading TEXT NOT NULL DEFAULT 'Birat Healthcare Industries Pvt. Ltd.',
+      active_fiscal_year TEXT NOT NULL DEFAULT 'FY 2083-84',
+      default_vat_rate REAL NOT NULL DEFAULT 13,
+      default_evaluation_method TEXT NOT NULL DEFAULT 'lowest_price' CHECK (default_evaluation_method IN ('lowest_price', 'average_rate')),
+      updated_by TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tender_bidders (
+      id TEXT PRIMARY KEY,
+      bidder_name TEXT NOT NULL,
+      normalized_name TEXT NOT NULL UNIQUE,
+      is_own_company INTEGER NOT NULL DEFAULT 0,
+      contact_info TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS bidder_quotes (
+      id TEXT PRIMARY KEY,
+      tender_id TEXT NOT NULL REFERENCES tenders(id) ON DELETE CASCADE,
+      bidder_id TEXT NOT NULL REFERENCES tender_bidders(id) ON DELETE CASCADE,
+      bidder_name TEXT NOT NULL,
+      expiry_date TEXT,
+      unit_name TEXT,
+      qty REAL NOT NULL DEFAULT 0,
+      rate REAL NOT NULL DEFAULT 0,
+      vat_included INTEGER NOT NULL DEFAULT 0,
+      vat_rate REAL NOT NULL DEFAULT 13,
+      amount_excl_vat REAL NOT NULL DEFAULT 0,
+      vat_amount REAL NOT NULL DEFAULT 0,
+      total_incl_vat REAL NOT NULL DEFAULT 0,
+      inc_vat_rate REAL NOT NULL DEFAULT 0,
+      supplier_rate REAL,
+      billing_amt REAL,
+      calculated_rank INTEGER,
+      group_label TEXT,
+      official_result TEXT,
+      tender_type TEXT,
+      loi_loa_status TEXT,
+      pg_status TEXT,
+      quote_status TEXT NOT NULL DEFAULT 'Pending',
+      verify_status TEXT,
+      is_complete INTEGER NOT NULL DEFAULT 1,
+      include_in_calc INTEGER NOT NULL DEFAULT 1,
+      notes TEXT,
+      source_job_id TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(tender_id, bidder_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_bidder_quotes_tender ON bidder_quotes(tender_id);
+    CREATE INDEX IF NOT EXISTS idx_bidder_quotes_bidder ON bidder_quotes(bidder_id);
+
+    CREATE TABLE IF NOT EXISTS bidder_quote_items (
+      id TEXT PRIMARY KEY,
+      quote_id TEXT NOT NULL REFERENCES bidder_quotes(id) ON DELETE CASCADE,
+      line_order INTEGER NOT NULL DEFAULT 1,
+      item_name TEXT NOT NULL,
+      unit_name TEXT,
+      qty REAL NOT NULL DEFAULT 0,
+      rate REAL NOT NULL DEFAULT 0,
+      amount_excl_vat REAL NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_quote_items_quote ON bidder_quote_items(quote_id);
+
+    CREATE TABLE IF NOT EXISTS excel_import_jobs (
+      id TEXT PRIMARY KEY,
+      job_code TEXT NOT NULL UNIQUE,
+      file_name TEXT NOT NULL,
+      detected_format TEXT NOT NULL DEFAULT 'SIMPLE_16COL',
+      sheets_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'PREVIEWED' CHECK (status IN ('PREVIEWED', 'COMMITTED', 'ROLLED_BACK', 'FAILED', 'CANCELLED')),
+      total_rows INTEGER NOT NULL DEFAULT 0,
+      new_count INTEGER NOT NULL DEFAULT 0,
+      updated_count INTEGER NOT NULL DEFAULT 0,
+      unchanged_count INTEGER NOT NULL DEFAULT 0,
+      duplicate_count INTEGER NOT NULL DEFAULT 0,
+      invalid_count INTEGER NOT NULL DEFAULT 0,
+      manual_review_count INTEGER NOT NULL DEFAULT 0,
+      quote_new_count INTEGER NOT NULL DEFAULT 0,
+      quote_updated_count INTEGER NOT NULL DEFAULT 0,
+      warnings_json TEXT NOT NULL DEFAULT '[]',
+      errors_json TEXT NOT NULL DEFAULT '[]',
+      preview_payload_json TEXT NOT NULL DEFAULT '{}',
+      rollback_snapshot_json TEXT,
+      imported_by TEXT,
+      imported_by_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      committed_at TEXT,
+      rolled_back_at TEXT,
+      rolled_back_by TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_excel_import_jobs_time ON excel_import_jobs(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS excel_import_changes (
+      id TEXT PRIMARY KEY,
+      job_id TEXT NOT NULL REFERENCES excel_import_jobs(id) ON DELETE CASCADE,
+      sheet_name TEXT NOT NULL,
+      row_number INTEGER NOT NULL,
+      entity_type TEXT NOT NULL CHECK (entity_type IN ('TENDER', 'BIDDER_QUOTE')),
+      reference_key TEXT,
+      matched_entity_id TEXT,
+      classification TEXT NOT NULL CHECK (classification IN ('NEW', 'UPDATED', 'UNCHANGED', 'DUPLICATE', 'INVALID', 'MANUAL_REVIEW')),
+      changes_json TEXT NOT NULL DEFAULT '[]',
+      issues_json TEXT NOT NULL DEFAULT '[]',
+      raw_row_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_excel_import_changes_job ON excel_import_changes(job_id);
+
+    CREATE TABLE IF NOT EXISTS excel_export_jobs (
+      id TEXT PRIMARY KEY,
+      export_format TEXT NOT NULL,
+      fiscal_year TEXT,
+      filters_json TEXT NOT NULL DEFAULT '{}',
+      file_name TEXT NOT NULL,
+      records_exported INTEGER NOT NULL DEFAULT 0,
+      quotes_exported INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL CHECK (status IN ('SUCCESS', 'FAILED')),
+      error_message TEXT,
+      exported_by TEXT,
+      exported_by_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_excel_export_jobs_time ON excel_export_jobs(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS excel_template_versions (
+      id TEXT PRIMARY KEY,
+      version_number INTEGER NOT NULL,
+      template_name TEXT NOT NULL,
+      template_kind TEXT NOT NULL DEFAULT 'BHI_6SHEET' CHECK (template_kind IN ('BHI_6SHEET', 'SIMPLE_16COL')),
+      file_name TEXT NOT NULL,
+      stored_name TEXT NOT NULL,
+      file_size INTEGER NOT NULL DEFAULT 0,
+      checksum_sha256 TEXT NOT NULL,
+      sheets_json TEXT NOT NULL DEFAULT '[]',
+      is_active INTEGER NOT NULL DEFAULT 0,
+      notes TEXT,
+      uploaded_by TEXT,
+      uploaded_by_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS excel_column_mappings (
+      id TEXT PRIMARY KEY,
+      sheet_name TEXT NOT NULL,
+      excel_column TEXT NOT NULL,
+      erp_field TEXT NOT NULL,
+      is_required INTEGER NOT NULL DEFAULT 0,
+      notes TEXT,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(sheet_name, excel_column)
+    );
+
+    CREATE TABLE IF NOT EXISTS excel_sync_logs (
+      id TEXT PRIMARY KEY,
+      direction TEXT NOT NULL CHECK (direction IN ('EXCEL_TO_ERP', 'ERP_TO_EXCEL', 'ROLLBACK', 'TEMPLATE')),
+      action_label TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('SUCCESS', 'PARTIAL', 'FAILED')),
+      records_affected INTEGER NOT NULL DEFAULT 0,
+      job_id TEXT,
+      details TEXT,
+      performed_by TEXT,
+      performed_by_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_excel_sync_logs_time ON excel_sync_logs(created_at DESC);
+  `);
+
+  db.prepare(
+    `INSERT OR IGNORE INTO tender_excel_settings (id, company_heading, active_fiscal_year, default_vat_rate, default_evaluation_method)
+     VALUES (1, 'Birat Healthcare Industries Pvt. Ltd.', 'FY 2083-84', 13, 'lowest_price')`
+  ).run();
+
+  db.prepare(
+    `INSERT OR IGNORE INTO tender_bidders (id, bidder_name, normalized_name, is_own_company)
+     VALUES ('bidder-bhi-own', 'Birat Healthcare Industries Pvt. Ltd.', 'birat healthcare industries pvt ltd', 1)`
+  ).run();
+
+  // Seed default persistent Excel <-> ERP column mappings idempotently
+  const defaultMappings: Array<[string, string, string, number, string]> = [
+    ['Standard 16-Col', 'IFB / RFP / EOI / PQ No.', 'ifb_number', 1, 'Primary external matching key'],
+    ['Standard 16-Col', 'Project Title', 'tender_name', 1, 'Tender / project title'],
+    ['Standard 16-Col', 'Public Entity Name', 'organization_name', 1, 'Procuring entity'],
+    ['Standard 16-Col', 'Address', 'address', 0, 'District / Province'],
+    ['Standard 16-Col', 'Procurement Category', 'product_category', 0, 'Auto-detected if blank'],
+    ['Standard 16-Col', 'Quantitiy', 'quantity', 0, 'Accepts Quantity or Quantitiy'],
+    ['Standard 16-Col', 'Units', 'unit_name', 0, 'Base unit (pair, Pkt, PCS)'],
+    ['Standard 16-Col', 'Procurement Type', 'procurement_type', 0, 'NCB / ICB / SQ / BOQ / SOR'],
+    ['Standard 16-Col', 'Notice Published Date', 'publication_date', 0, 'Date (YYYY-MM-DD or M/D/YYYY)'],
+    ['Standard 16-Col', 'Deadline', 'submission_deadline', 0, 'Last bid submission date'],
+    ['Standard 16-Col', 'Estimated Budget', 'estimated_budget', 0, 'Numeric NPR amount'],
+    ['Standard 16-Col', 'Bid Security', 'bid_security_amount', 0, 'Numeric NPR amount'],
+    ['Standard 16-Col', 'Sample Status', 'sample_status', 0, 'Sample submission status'],
+    ['Standard 16-Col', 'Delivery Location', 'delivery_location', 0, 'Delivery address / site'],
+    ['Standard 16-Col', 'Official Source URL', 'source_url', 0, 'Safe HTTPS notice link'],
+    ['Sanitary Pads Summary', 'IFB / RFP / EOI / PQ No.', 'ifb_number', 1, 'Primary matching key'],
+    ['Sanitary Pads Summary', 'Project Title', 'tender_name', 1, 'Tender title'],
+    ['Sanitary Pads Summary', 'Public Entity Name', 'organization_name', 1, 'Procuring entity'],
+    ['Sanitary Pads Summary', 'Province', 'province', 0, 'Province'],
+    ['Sanitary Pads Summary', 'Product', 'product_category', 0, 'Product category'],
+    ['Sanitary Pads Summary', 'Quantitiy', 'quantity', 0, 'Total quantity'],
+    ['Sanitary Pads Summary', 'Units', 'unit_name', 0, 'Units'],
+    ['Sanitary Pads Summary', 'Product Name', 'product_name', 0, 'Specific product name'],
+    ['Sanitary Pads Summary', 'Procurement Type', 'procurement_type', 0, 'NCB / ICB / SQ / etc.'],
+    ['Sanitary Pads Summary', 'Notice Published Date', 'publication_date', 0, 'Published date'],
+    ['Sanitary Pads Summary', 'Last Date of Bid Submission', 'submission_deadline', 0, 'Submission deadline'],
+    ['Sanitary Pads Summary', 'Submission Time', 'submission_time', 0, 'Deadline time'],
+    ['Sanitary Pads Summary', 'Budget', 'estimated_budget', 0, 'Estimated budget'],
+    ['Sanitary Pads Summary', 'Submitted (Y/N)', 'submitted_yn', 0, 'Y / N'],
+    ['Sanitary Pads Summary', 'Submission date', 'submission_date', 0, 'Actual submission date'],
+    ['Sanitary Pads Summary', 'Bid (Y/N)', 'bid_yn', 0, 'Y / N'],
+    ['Sanitary Pads Summary', 'Muchulka', 'muchulka', 0, 'Muchulka status'],
+    ['Sanitary Pads Summary', 'Supplier / Direct', 'supplier_direct', 0, 'Supply mode'],
+    ['Sanitary Pads Summary', 'Supplier Rate', 'supplier_rate', 0, 'Numeric rate'],
+    ['Sanitary Pads Summary', 'Remarks', 'remarks', 0, 'Operational remarks'],
+    ['Sanitary Pads Summary', 'NS Status', 'ns_status', 0, 'NS certificate status'],
+    ['Sanitary Pads Summary', 'Sample Status', 'sample_status', 0, 'Sample status'],
+    ['Sanitary Pads Summary', 'Delivery Location', 'delivery_location', 0, 'Delivery location'],
+    ['Sanitary Pads Summary', 'Conditions', 'conditions', 0, 'Special tender conditions'],
+    ['Sanitary Pads Summary', 'BG Status', 'bg_status', 0, 'Bank Guarantee status'],
+    ['Sanitary Pads Summary', 'BV status', 'bv_status', 0, 'Bank Voucher status'],
+    ['Sanitary Pads Summary', 'Dispatch', 'dispatch_status', 0, 'Dispatch status'],
+    ['Tracking Working', 'Tender Name', 'tender_ref', 1, 'IFB or matched Tender'],
+    ['Tracking Working', 'Bidder', 'bidder_name', 1, 'Competitor / company name'],
+    ['Tracking Working', 'Item Name', 'item_name', 0, 'Primary item (item1)'],
+    ['Tracking Working', 'Unit', 'unit_name', 0, 'Unit'],
+    ['Tracking Working', 'Qty', 'qty', 0, 'Primary qty'],
+    ['Tracking Working', 'Rate', 'rate', 0, 'Rate excl. VAT'],
+    ['Tracking Working', 'Inc Vat', 'inc_vat_rate', 0, 'Calculated rate incl. VAT'],
+    ['Tracking Working', 'Amount', 'amount_excl_vat', 0, 'Calculated excl. VAT'],
+    ['Tracking Working', 'Vat', 'vat_amount', 0, 'Calculated VAT amount'],
+    ['Tracking Working', 'Total', 'total_incl_vat', 0, 'Calculated total incl. VAT'],
+    ['Tracking Working', 'Supplier Rate', 'supplier_rate', 0, 'Optional supplier cost rate'],
+    ['Tracking Working', 'Billing Amt', 'billing_amt', 0, 'Billing amount'],
+    ['Tracking Working', 'Rank', 'calculated_rank', 0, 'ERP-calculated rank'],
+    ['Tracking Working', 'Group', 'group_label', 0, 'Group tag'],
+    ['Tracking Working', 'Result', 'official_result', 0, 'Official evaluation result'],
+    ['Tracking Working', 'Tender Type', 'tender_type', 0, 'BOQ / SOR'],
+    ['Tracking Working', 'LOI - LOA', 'loi_loa_status', 0, 'LOI / LOA milestone'],
+    ['Tracking Working', 'PG', 'pg_status', 0, 'Performance Guarantee'],
+    ['Tracking Working', 'Status', 'quote_status', 0, 'Quote / tender status'],
+  ];
+  const mapStmt = db.prepare(
+    `INSERT OR IGNORE INTO excel_column_mappings (id, sheet_name, excel_column, erp_field, is_required, notes)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  );
+  for (const [sheet, col, field, req, notes] of defaultMappings) {
+    const id = `map-${sheet.toLowerCase().replace(/[^a-z0-9]/g, '_')}-${col.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+    mapStmt.run(id, sheet, col, field, req, notes);
+  }
+
 
   db.prepare(
     `INSERT OR IGNORE INTO tender_sync_settings

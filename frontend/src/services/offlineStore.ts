@@ -107,6 +107,9 @@ export function clearOfflineCache(): void {
     toRemove.forEach((k) => localStorage.removeItem(k));
     localStorage.removeItem(AUTH_USER_KEY);
     localStorage.removeItem(MASTER_KEY);
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      window.caches.delete('dipen-api-get-cache').catch(() => {});
+    }
   } catch {
     // ignore
   }

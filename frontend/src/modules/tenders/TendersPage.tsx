@@ -4,7 +4,7 @@ import {
   AlertCircle,
   BarChart3,
   Check,
-  CheckCircle2,
+  Download,
   Eye,
   FileSpreadsheet,
   FileText,
@@ -34,6 +34,11 @@ import {
 } from '../../utils/formatters';
 import { TenderDetailModal, type DetailTab } from './TenderDetailModal';
 import { BidItemCombobox } from './BidItemCombobox';
+import { ExcelImportModal } from './ExcelImportModal';
+import { ExcelExportModal } from './ExcelExportModal';
+import { ExcelIntegrationTab } from './ExcelIntegrationTab';
+import { TenderOverviewAnalyticsTab } from './TenderOverviewAnalyticsTab';
+import { TenderReportsHistoryTab } from './TenderReportsHistoryTab';
 import {
   ELIGIBILITY_STATUSES,
   LIFECYCLE_STAGES,
@@ -42,13 +47,31 @@ import {
   type AssigneeUser,
   type CompanyDocItem,
   type CompanyTenderProfile,
-  type SyncLogRow,
-  type SyncSettings,
   type TenderRow,
   type TenderType,
 } from './tenderTypes';
 
-type ActiveTab = 'register' | 'eligible' | 'bided' | 'result' | 'profile' | 'sync';
+type ActiveTab = 'overview' | 'register' | 'eligible' | 'bided' | 'result' | 'excel' | 'reports' | 'profile';
+
+interface ExcelSummary {
+  settings: {
+    company_heading: string;
+    active_fiscal_year: string;
+    default_vat_rate: number;
+    default_evaluation_method: 'lowest_price' | 'average_rate';
+  };
+  lastSuccessfulImport: { committed_at: string; file_name: string } | null;
+  lastSuccessfulExport: { created_at: string; file_name: string; records_exported: number } | null;
+  totalRecordsImported: number;
+  totalRecordsUpdated: number;
+  totalRecordsExported: number;
+  failedImportCount: number;
+  pendingReviewCount: number;
+  totalTenders: number;
+  verifiedTenders: number;
+  unverifiedTenders: number;
+  totalBidderQuotes: number;
+}
 
 interface BidDraft {
   bidItemId: string;
@@ -62,17 +85,16 @@ interface BidDraft {
 export const TendersPage: React.FC = () => {
   const { master, hasPermission } = useAuth();
   const { notifySuccess, notifyError } = useNotification();
-  const isAdmin = hasPermission('USER_ADMIN');
   const canManage = hasPermission('TENDER_MANAGE');
 
   const [tab, setTab] = useState<ActiveTab>('register');
   const [rows, setRows] = useState<TenderRow[]>([]);
   const [assignees, setAssignees] = useState<AssigneeUser[]>([]);
   const [profile, setProfile] = useState<CompanyTenderProfile | null>(null);
-  const [syncSettings, setSyncSettings] = useState<SyncSettings | null>(null);
-  const [syncLogs, setSyncLogs] = useState<SyncLogRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [excelSummary, setExcelSummary] = useState<ExcelSummary | null>(null);
 
   // Register Filters
   const [tenderTypeFilter, setTenderTypeFilter] = useState('');
@@ -90,7 +112,6 @@ export const TendersPage: React.FC = () => {
 
   // Modals
   const [modalOpen, setModalOpen] = useState(false);
-  const [importModalOpen, setImportModalOpen] = useState(false);
   const [selectedTenderId, setSelectedTenderId] = useState<string | null>(null);
   const [detailInitialTab, setDetailInitialTab] = useState<DetailTab>('overview');
   const [skipTarget, setSkipTarget] = useState<TenderRow | null>(null);
@@ -123,40 +144,21 @@ export const TendersPage: React.FC = () => {
     { itemName: '', unitName: 'PCS', quantity: 1000, rate: 0 },
   ]);
 
-  // Import state
-  const [importType, setImportType] = useState<'TENDERS_AMENDMENTS' | 'RESULTS'>('TENDERS_AMENDMENTS');
-  const [importFile, setImportFile] = useState<File | null>(null);
-  const [importRawText, setImportRawText] = useState('');
-  const [importing, setImporting] = useState(false);
-
   // Company profile editing state
   const [newProductText, setNewProductText] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Sync settings editing state
-  const [settingsForm, setSettingsForm] = useState({
-    ppmoFeedUrl: '',
-    ppmoResultsUrl: '',
-    connectorMode: 'AUTO' as 'AUTO' | 'OFFICIAL_API' | 'PUBLIC_FEED',
-    apiKeyHeaderName: 'Authorization',
-    authorizedFeedHosts: 'bolpatra.gov.np,ppmo.gov.np',
-    tenderSyncIntervalMin: 15,
-    resultSyncIntervalMin: 60,
-    autoSyncEnabled: false,
-    maxRetries: 3,
-  });
-
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [tendersData, assigneesData, profileData, settingsData, logsData] = await Promise.all([
+      const [tendersData, assigneesData, profileData, summaryData] = await Promise.all([
         apiGet<TenderRow[]>('/tenders'),
         apiGet<AssigneeUser[]>('/tenders/assignees').catch(() => []),
         apiGet<CompanyTenderProfile>('/tenders/company-profile').catch(() => null),
-        apiGet<SyncSettings>('/tenders/sync/settings').catch(() => null),
-        apiGet<SyncLogRow[]>('/tenders/sync/logs', { limit: 40 }).catch(() => []),
+        apiGet<ExcelSummary>('/tenders/excel/summary').catch(() => null),
       ]);
       setRows(tendersData);
+      if (summaryData) setExcelSummary(summaryData);
       const nextDrafts: Record<string, BidDraft> = {};
       for (const t of tendersData) {
         const firstItem = t.items?.[0];
@@ -172,21 +174,6 @@ export const TendersPage: React.FC = () => {
       setBidDrafts(nextDrafts);
       setAssignees(assigneesData);
       if (profileData) setProfile(profileData);
-      if (settingsData) {
-        setSyncSettings(settingsData);
-        setSettingsForm({
-          ppmoFeedUrl: settingsData.ppmoFeedUrl || '',
-          ppmoResultsUrl: settingsData.ppmoResultsUrl || '',
-          connectorMode: settingsData.connectorMode || 'AUTO',
-          apiKeyHeaderName: settingsData.apiKeyHeaderName || 'Authorization',
-          authorizedFeedHosts: settingsData.authorizedFeedHosts || 'bolpatra.gov.np,ppmo.gov.np',
-          tenderSyncIntervalMin: settingsData.tenderSyncIntervalMin || 15,
-          resultSyncIntervalMin: settingsData.resultSyncIntervalMin || 60,
-          autoSyncEnabled: Boolean(settingsData.autoSyncEnabled),
-          maxRetries: settingsData.maxRetries ?? 3,
-        });
-      }
-      setSyncLogs(logsData);
     } catch (err) {
       notifyError('Failed to load tenders', err instanceof Error ? err.message : '');
     } finally {
@@ -377,47 +364,33 @@ export const TendersPage: React.FC = () => {
     }
   };
 
-  const handleManualSync = async (syncType: 'TENDERS_AMENDMENTS' | 'RESULTS') => {
-    setSyncing(true);
-    try {
-      const res = await apiPost<{ status: string; message: string }>('/tenders/sync/run', { syncType });
-      if (res.data.status === 'SUCCESS' || res.data.status === 'PARTIAL') {
-        notifySuccess('Sync Complete', res.data.message);
-      } else if (res.data.status === 'NOT_CONFIGURED') {
-        notifySuccess('PUBLIC ACCESS / NOT CONFIGURED', res.data.message);
-      } else {
-        notifyError(`Portal Status: ${res.data.status}`, res.data.message);
-      }
-      await loadData();
-    } catch (err) {
-      notifyError('Sync failed', err instanceof Error ? err.message : '');
-    } finally {
-      setSyncing(false);
-    }
+  const triggerBlobDownload = (data: BlobPart, fileName: string, mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') => {
+    const blob = new Blob([data], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
-  const handleImportSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!importFile && !importRawText.trim()) {
-      notifyError('Nothing to import', 'Choose a .csv/.json/.xlsx file or paste notice data.');
-      return;
-    }
-    setImporting(true);
+  const handleDownloadTemplate = async (format: 'bhi6' | 'simple16') => {
     try {
-      const fd = new FormData();
-      fd.append('syncType', importType);
-      if (importFile) fd.append('file', importFile);
-      else fd.append('rawText', importRawText);
-      const res = await apiClient.post('/tenders/import', fd);
-      notifySuccess('Official Notices Imported', res.data?.message || 'Import complete');
-      setImportFile(null);
-      setImportRawText('');
-      setImportModalOpen(false);
-      await loadData();
+      const res = await apiClient.get(`/tenders/excel/template?format=${format}`, { responseType: 'blob' });
+      const fileName =
+        res.headers['x-export-file-name'] ||
+        (format === 'bhi6' ? 'BHI_Tender_Tracking_Template.xlsx' : 'Yantra_Tenders_16Col_Template.xlsx');
+      triggerBlobDownload(res.data, String(fileName));
+      notifySuccess(
+        'Blank Template Downloaded',
+        format === 'bhi6'
+          ? 'Downloaded the blank 6-sheet BHI Tender Tracking template with formulas and formatting.'
+          : 'Downloaded the blank 16-column standard tender Excel template.'
+      );
     } catch (err) {
-      notifyError('Import failed', err instanceof Error ? err.message : 'Check file format and column names.');
-    } finally {
-      setImporting(false);
+      notifyError('Template Download Failed', err instanceof Error ? err.message : '');
     }
   };
 
@@ -437,17 +410,6 @@ export const TendersPage: React.FC = () => {
       notifyError('Profile save failed', err instanceof Error ? err.message : '');
     } finally {
       setSavingProfile(false);
-    }
-  };
-
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await apiPatch('/tenders/sync/settings', settingsForm);
-      notifySuccess('PPMO Sync Settings Saved', 'Schedule and authorized feed configuration updated.');
-      await loadData();
-    } catch (err) {
-      notifyError('Settings rejected', err instanceof Error ? err.message : '');
     }
   };
 
@@ -492,7 +454,11 @@ export const TendersPage: React.FC = () => {
       rows.filter((r) => {
         if (tenderTypeFilter && (r.tender_type || 'BOQ') !== tenderTypeFilter) return false;
         if (categoryFilter && (r.product_category || 'Others') !== categoryFilter) return false;
-        if (sourceFilter && r.source_type !== sourceFilter) return false;
+        if (sourceFilter === 'EXCEL_IMPORT') {
+          if (r.source_type !== 'EXCEL_IMPORT' && r.source_type !== 'PPMO_FILE_IMPORT') return false;
+        } else if (sourceFilter && r.source_type !== sourceFilter) {
+          return false;
+        }
         if (lifecycleFilter && r.lifecycle_status !== lifecycleFilter) return false;
         if (eligFilter && r.eligibility_status !== eligFilter) return false;
         if (provinceFilter && r.province !== provinceFilter) return false;
@@ -688,7 +654,7 @@ export const TendersPage: React.FC = () => {
     <div>
       <PageHeader
         title="Tender Management"
-        description="Manage Tender Register, Eligible Bids, Tender Bided quotes (excl. VAT), Tender Results with attachments, and PPMO integration for Birat Healthcare Industries Pvt. Ltd."
+        description="Manage Tender Register, Eligible Bids, Tender Bided quotes (excl. VAT), Tender Results, Competitor Bidding Analysis, and Direct Excel Import & Export for Birat Healthcare Industries Pvt. Ltd."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -701,18 +667,17 @@ export const TendersPage: React.FC = () => {
               <>
                 <button
                   type="button"
-                  onClick={() => setImportModalOpen(true)}
+                  onClick={() => setImportOpen(true)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-green-300"
                 >
-                  <Upload className="h-4 w-4" /> Import PPMO File
+                  <Upload className="h-4 w-4" /> Import Excel
                 </button>
                 <button
                   type="button"
-                  disabled={syncing}
-                  onClick={() => handleManualSync('TENDERS_AMENDMENTS')}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-white"
+                  onClick={() => setExportOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-white"
                 >
-                  <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} /> Sync Now
+                  <Download className="h-4 w-4" /> Export Excel
                 </button>
                 <button
                   type="button"
@@ -727,15 +692,112 @@ export const TendersPage: React.FC = () => {
         }
       />
 
+      {/* Direct Excel Import & Export Integration Bar */}
+      <div className="mb-4 rounded-xl border border-[#d8e2dc] bg-white p-4 dark:border-[#1f4236] dark:bg-[#0f221b]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {canManage && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setImportOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-bold tracking-wide text-white shadow-sm hover:bg-emerald-700"
+                >
+                  <Upload className="h-4 w-4" />
+                  Import Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExportOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#0d2b22] px-4 py-2.5 text-xs font-bold tracking-wide text-white shadow-sm hover:bg-[#143c30] dark:border dark:border-green-500/60 dark:bg-[#143528] dark:text-green-200 dark:hover:bg-[#1a4434]"
+                >
+                  <Download className="h-4 w-4 text-emerald-300" />
+                  Export Excel
+                </button>
+              </>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {canManage && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadTemplate('simple16')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-[#e2ebe6]"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700 dark:text-green-300" /> Blank 16-Col Template
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadTemplate('bhi6')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-[#e2ebe6]"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700 dark:text-green-300" /> Blank 6-Sheet Template
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={loadData}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-white"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Excel Data
+            </button>
+          </div>
+        </div>
+
+        {/* Status Strip */}
+        <div className="mt-3 grid gap-2 border-t border-[#e6eee9] pt-3 text-[11px] sm:grid-cols-2 lg:grid-cols-5 dark:border-[#1c3d31]">
+          <div>
+            <span className="block font-semibold uppercase tracking-wide text-slate-500 dark:text-[#c7d6ce]">Active Fiscal Year</span>
+            <span className="mt-0.5 block font-mono font-semibold text-slate-900 dark:text-white">
+              {excelSummary?.settings.active_fiscal_year || 'FY 2083-84'} · VAT {excelSummary?.settings.default_vat_rate ?? 13}%
+            </span>
+          </div>
+          <div>
+            <span className="block font-semibold uppercase tracking-wide text-slate-500 dark:text-[#c7d6ce]">Last Import</span>
+            <span className="mt-0.5 block font-mono font-medium text-slate-900 dark:text-white">
+              {excelSummary?.lastSuccessfulImport?.committed_at
+                ? String(excelSummary.lastSuccessfulImport.committed_at).slice(0, 16).replace('T', ' ')
+                : 'No import yet'}
+            </span>
+          </div>
+          <div>
+            <span className="block font-semibold uppercase tracking-wide text-slate-500 dark:text-[#c7d6ce]">Last Export</span>
+            <span className="mt-0.5 block font-mono font-medium text-slate-900 dark:text-white">
+              {excelSummary?.lastSuccessfulExport?.created_at
+                ? String(excelSummary.lastSuccessfulExport.created_at).slice(0, 16).replace('T', ' ')
+                : 'No export yet'}
+            </span>
+          </div>
+          <div>
+            <span className="block font-semibold uppercase tracking-wide text-slate-500 dark:text-[#c7d6ce]">Imported / Updated / Exported</span>
+            <span className="mt-0.5 block font-mono text-[11px] font-medium text-slate-800 dark:text-[#e2ebe6]">
+              {excelSummary?.totalRecordsImported ?? 0} imp · {excelSummary?.totalRecordsUpdated ?? 0} upd · {excelSummary?.totalRecordsExported ?? 0} exp
+            </span>
+          </div>
+          <div>
+            <span className="block font-semibold uppercase tracking-wide text-slate-500 dark:text-[#c7d6ce]">Verified / Quotes</span>
+            <span className="mt-0.5 block font-mono font-semibold text-emerald-700 dark:text-green-300">
+              {excelSummary?.verifiedTenders ?? 0} verified
+              <span className="text-slate-600 dark:text-[#c7d6ce]"> · {excelSummary?.totalBidderQuotes ?? 0} quotes</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* Primary Section Tabs */}
       <div className="mb-5 flex flex-wrap gap-1 border-b border-[#d8e2dc] dark:border-[#1f4236]">
         {[
+          { id: 'overview' as const, label: 'Overview & Analysis', count: rows.length },
           { id: 'register' as const, label: 'Tender Register (ALL)', count: rows.length },
           { id: 'eligible' as const, label: 'Eligible Tenders', count: eligibleKpis.pending },
           { id: 'bided' as const, label: 'Tender Bided', count: bidedRows.length },
           { id: 'result' as const, label: 'Tender Result', count: resultRows.length },
+          { id: 'excel' as const, label: 'Excel Integration & Management', count: excelSummary?.totalBidderQuotes ?? 0 },
+          { id: 'reports' as const, label: 'Reports & History', count: 9 },
           { id: 'profile' as const, label: 'Company Profile', count: profile?.targetProducts?.length || 0 },
-          { id: 'sync' as const, label: 'PPMO Sync & Logs', count: syncLogs.length },
         ].map((t) => (
           <button
             key={t.id}
@@ -754,6 +816,14 @@ export const TendersPage: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {/* SECTION 0: OVERVIEW & ANALYSIS */}
+      {tab === 'overview' && (
+        <TenderOverviewAnalyticsTab
+          rows={rows}
+          onOpenTender={(id) => openDetailModal(id, 'overview')}
+        />
+      )}
 
       {/* SECTION 1: TENDER REGISTER (ALL) */}
       {tab === 'register' && (
@@ -786,8 +856,7 @@ export const TendersPage: React.FC = () => {
             </select>
             <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-xs dark:border-[#1f4236]">
               <option value="">All Sources</option>
-              <option value="PPMO_API">PPMO Sync</option>
-              <option value="PPMO_FILE_IMPORT">PPMO Import</option>
+              <option value="EXCEL_IMPORT">Excel Import</option>
               <option value="MANUAL">Manual</option>
             </select>
             <select value={lifecycleFilter} onChange={(e) => setLifecycleFilter(e.target.value)} className="rounded-lg border border-[#d8e2dc] px-2.5 py-2 text-xs dark:border-[#1f4236]">
@@ -1399,155 +1468,36 @@ export const TendersPage: React.FC = () => {
         </div>
       )}
 
-      {/* SECTION 6: PPMO SYNC & LOGS (PRESERVED) */}
-      {tab === 'sync' && (
-        <div className="space-y-5">
-          <div className="rounded-xl border border-[#d8e2dc] bg-white p-4 text-xs dark:border-[#1f4236] dark:bg-[#0f221b]">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="max-w-3xl">
-                <div className="flex flex-wrap items-center gap-2 font-semibold text-slate-900 dark:text-white">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-green-400" />
-                  Official PPMO / Bolpatra Connector:
-                  <StatusBadge status={syncSettings?.connectorLabel || 'PUBLIC ACCESS / NOT CONFIGURED'} />
-                  {syncSettings?.lastPortalStatus && syncSettings.lastPortalStatus !== syncSettings.connectorLabel && (
-                    <StatusBadge status={syncSettings.lastPortalStatus} />
-                  )}
-                </div>
-                <p className="mt-1.5 text-slate-600 dark:text-[#e2ebe6]">{syncSettings?.portalNotice}</p>
-                <div className="mt-2 flex flex-wrap gap-4 font-mono text-[11px] text-slate-600 dark:text-[#c7d6ce]">
-                  <span>Last Tender Sync: {syncSettings?.lastTenderSyncAt ? syncSettings.lastTenderSyncAt.replace('T', ' ').slice(0, 19) : 'Never'}</span>
-                  <span>Last Results Sync: {syncSettings?.lastResultSyncAt ? syncSettings.lastResultSyncAt.replace('T', ' ').slice(0, 19) : 'Never'}</span>
-                  <span>
-                    Optional API Key: {syncSettings?.apiKeyConfigured ? 'Loaded from deployment secrets' : 'Not set — not required'}
-                  </span>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={syncing}
-                  onClick={() => handleManualSync('TENDERS_AMENDMENTS')}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} /> Sync Tenders & Amendments
-                </button>
-                <button
-                  type="button"
-                  disabled={syncing}
-                  onClick={() => handleManualSync('RESULTS')}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e2dc] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-white"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} /> Sync Public Results
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setImportModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0d2b22] px-3 py-2 text-xs font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700"
-                >
-                  <Upload className="h-3.5 w-3.5" /> Import CSV / JSON / Excel
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {isAdmin && (
-            <form onSubmit={handleSaveSettings} className="grid gap-3 rounded-xl border border-[#d8e2dc] bg-white p-4 text-xs sm:grid-cols-2 lg:grid-cols-4 dark:border-[#1f4236] dark:bg-[#0f221b]">
-              <div className="sm:col-span-2">
-                <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Authorized Tenders & Amendments Feed URL (HTTPS only)</label>
-                <input type="url" value={settingsForm.ppmoFeedUrl} onChange={(e) => setSettingsForm({ ...settingsForm, ppmoFeedUrl: e.target.value })} placeholder="https://bolpatra.gov.np/..." className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-xs dark:border-[#1f4236]" />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Authorized Public Results Feed URL (HTTPS only)</label>
-                <input type="url" value={settingsForm.ppmoResultsUrl} onChange={(e) => setSettingsForm({ ...settingsForm, ppmoResultsUrl: e.target.value })} placeholder="https://bolpatra.gov.np/..." className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-xs dark:border-[#1f4236]" />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Allowed Feed Hosts (comma-separated)</label>
-                <input type="text" value={settingsForm.authorizedFeedHosts} onChange={(e) => setSettingsForm({ ...settingsForm, authorizedFeedHosts: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-xs dark:border-[#1f4236]" />
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Connector Mode</label>
-                <select
-                  value={settingsForm.connectorMode}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, connectorMode: e.target.value as 'AUTO' | 'OFFICIAL_API' | 'PUBLIC_FEED' })}
-                  className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-xs font-semibold dark:border-[#1f4236]"
-                >
-                  <option value="AUTO">Auto (API key if set, else Public Feed)</option>
-                  <option value="PUBLIC_FEED">Public Feed (No API Key)</option>
-                  <option value="OFFICIAL_API">Official API (Optional Secret Key)</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Tender Sync Interval (min)</label>
-                <input type="number" min="5" max="1440" value={settingsForm.tenderSyncIntervalMin} onChange={(e) => setSettingsForm({ ...settingsForm, tenderSyncIntervalMin: Number(e.target.value) })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-xs tabular-nums dark:border-[#1f4236]" />
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Results Sync Interval (min)</label>
-                <input type="number" min="15" max="1440" value={settingsForm.resultSyncIntervalMin} onChange={(e) => setSettingsForm({ ...settingsForm, resultSyncIntervalMin: Number(e.target.value) })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-xs tabular-nums dark:border-[#1f4236]" />
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Max Retries</label>
-                <input type="number" min="0" max="5" value={settingsForm.maxRetries} onChange={(e) => setSettingsForm({ ...settingsForm, maxRetries: Number(e.target.value) })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-xs tabular-nums dark:border-[#1f4236]" />
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700 dark:text-white">API Key Header Name</label>
-                <input type="text" value={settingsForm.apiKeyHeaderName} onChange={(e) => setSettingsForm({ ...settingsForm, apiKeyHeaderName: e.target.value })} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-xs dark:border-[#1f4236]" />
-              </div>
-              <div className="flex items-end pb-1.5">
-                <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-slate-800 dark:text-white">
-                  <input type="checkbox" checked={settingsForm.autoSyncEnabled} onChange={(e) => setSettingsForm({ ...settingsForm, autoSyncEnabled: e.target.checked })} className="h-4 w-4 rounded border-[#d8e2dc] text-emerald-600" />
-                  Enable Auto-Sync Scheduler
-                </label>
-              </div>
-              <div className="flex items-end justify-end">
-                <button type="submit" className="rounded-lg bg-[#0d2b22] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143c30] dark:bg-emerald-700">
-                  Save Sync Config
-                </button>
-              </div>
-            </form>
-          )}
-
-          <div className="overflow-hidden rounded-xl border border-[#d8e2dc] bg-white dark:border-[#1f4236] dark:bg-[#0f221b]">
-            <div className="border-b border-[#d8e2dc] bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-800 dark:border-[#1f4236] dark:bg-[#142d24] dark:text-white">
-              Synchronization & Import History Logs
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#d8e2dc] text-[11px] uppercase text-slate-500 dark:border-[#1f4236] dark:text-[#b4c7bd]">
-                  <tr>
-                    <th className="px-3 py-2">Time</th>
-                    <th className="px-3 py-2">Type</th>
-                    <th className="px-3 py-2">Source</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2 text-right">Fetched / New / Upd / Skip</th>
-                    <th className="px-3 py-2">By</th>
-                    <th className="px-3 py-2">Message</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#d8e2dc] dark:divide-[#1f4236]">
-                  {syncLogs.map((l) => (
-                    <tr key={l.id}>
-                      <td className="px-3 py-2 font-mono text-[11px] whitespace-nowrap">{l.started_at.replace('T', ' ').slice(0, 19)}</td>
-                      <td className="px-3 py-2 font-mono text-[11px]">{l.sync_type}</td>
-                      <td className="px-3 py-2 text-slate-800 dark:text-white">{l.source_name}</td>
-                      <td className="px-3 py-2"><StatusBadge status={l.status} /></td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums">
-                        {l.records_fetched} / <span className="text-emerald-700 dark:text-green-300">{l.records_inserted}</span> / {l.records_updated} / {l.duplicates_skipped}
-                      </td>
-                      <td className="px-3 py-2 text-[11px]">{l.triggered_by || 'system'}</td>
-                      <td className="max-w-xs truncate px-3 py-2 text-[11px] text-slate-600 dark:text-[#c7d6ce]" title={l.error_message || ''}>
-                        {l.error_message || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                  {syncLogs.length === 0 && (
-                    <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-500 dark:text-[#b4c7bd]">No sync or import attempts recorded yet.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+      {/* SECTION 6: EXCEL INTEGRATION & MANAGEMENT */}
+      {tab === 'excel' && (
+        <ExcelIntegrationTab
+          tenders={rows}
+          onOpenImport={() => setImportOpen(true)}
+          onOpenExport={() => setExportOpen(true)}
+          onDownloadTemplate={handleDownloadTemplate}
+          onDataChanged={loadData}
+        />
       )}
+
+      {/* SECTION 5B: REPORTS & HISTORY */}
+      {tab === 'reports' && <TenderReportsHistoryTab />}
+
+      {/* Direct Excel Import Modal */}
+      <ExcelImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onCommitted={loadData}
+        onDownloadTemplate={handleDownloadTemplate}
+      />
+
+      {/* Direct Excel Export Modal */}
+      <ExcelExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        provinces={provinces}
+        activeFiscalYear={excelSummary?.settings.active_fiscal_year || 'FY 2083-84'}
+        onExported={loadData}
+      />
 
       {/* Detail / Edit Modal */}
       <TenderDetailModal
@@ -1592,43 +1542,6 @@ export const TendersPage: React.FC = () => {
       {/* Attachment Preview Modal */}
       <AttachmentPreviewModal target={previewTarget} onClose={() => setPreviewTarget(null)} />
 
-      {/* Import Official Notices Modal */}
-      <Modal open={importModalOpen} onClose={() => setImportModalOpen(false)} title="Import Official PPMO / Bolpatra Notices">
-        <form onSubmit={handleImportSubmit} className="space-y-4 text-xs">
-          <p className="text-slate-600 dark:text-[#e2ebe6]">
-            Upload an official <strong>.csv</strong>, <strong>.json</strong> (including OCDS releases), or <strong>.xlsx</strong> export containing tenders, amendments, or contract award results. Categories (<em>Sanitary Pads</em>, <em>Diapers</em>, <em>Gloves and Surgical</em>, <em>Others</em>) and duplicates are automatically detected.
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Import Type</label>
-              <select value={importType} onChange={(e) => setImportType(e.target.value as typeof importType)} className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-xs dark:border-[#1f4236]">
-                <option value="TENDERS_AMENDMENTS">Tenders & Amendments</option>
-                <option value="RESULTS">Public Evaluation / Award Results</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Select File (.csv, .json, .xlsx)</label>
-              <input type="file" accept=".csv,.json,.xlsx,.xls" onChange={(e) => setImportFile(e.target.files?.[0] || null)} className="w-full text-xs" />
-            </div>
-          </div>
-          <div>
-            <label className="mb-1 block font-semibold text-slate-700 dark:text-white">Or Paste CSV / JSON / OCDS Text</label>
-            <textarea
-              rows={6}
-              value={importRawText}
-              onChange={(e) => setImportRawText(e.target.value)}
-              placeholder='[{"ifb_number":"IFB-01-2083/84","title":"Supply of Sanitary Pads","procuring_entity":"...","province":"Koshi","district":"Morang","tender_type":"BOQ","publication_date":"2026-12-20","submission_deadline":"2027-01-19","estimated_budget":2500000}]'
-              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 font-mono text-[11px] dark:border-[#1f4236]"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setImportModalOpen(false)} className="rounded-lg border border-[#d8e2dc] px-4 py-2 font-medium text-slate-700 dark:border-[#1f4236] dark:text-white">Cancel</button>
-            <button type="submit" disabled={importing} className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
-              {importing ? 'Importing...' : 'Import & Analyze Eligibility'}
-            </button>
-          </div>
-        </form>
-      </Modal>
 
       {/* Register New Manual Tender Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Register New Tender">

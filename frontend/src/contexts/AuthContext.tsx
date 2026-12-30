@@ -19,7 +19,7 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (username: string, password: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
-  refreshMaster: () => Promise<void>;
+  refreshMaster: () => Promise<MasterBundle>;
   hasPermission: (...codes: string[]) => boolean;
 }
 
@@ -30,13 +30,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [master, setMaster] = useState<MasterBundle | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const refreshMaster = useCallback(async () => {
+  const refreshMaster = useCallback(async (): Promise<MasterBundle> => {
     const bundle = await apiGet<MasterBundle>('/master/bundle');
     setMaster(bundle);
     setUser((curr) => {
       if (curr) saveOfflineSession(curr, bundle);
       return curr;
     });
+    return bundle;
   }, []);
 
   useEffect(() => {

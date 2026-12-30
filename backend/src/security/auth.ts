@@ -77,7 +77,7 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
   }
 
   try {
-    const decoded = jwt.verify(token, env.jwtSecret, { clockTolerance: 30 }) as {
+    const decoded = jwt.verify(token, env.jwtSecret, { clockTolerance: 120 }) as {
       sub: string;
       username?: string;
     };

@@ -54,7 +54,7 @@ export interface TenderRow {
   ifb_number?: string | null;
   tender_type?: TenderType;
   govt_tender_id?: string | null;
-  source_type?: 'MANUAL' | 'PPMO_API' | 'PPMO_FILE_IMPORT';
+  source_type?: 'MANUAL' | 'EXCEL_IMPORT' | 'PPMO_API' | 'PPMO_FILE_IMPORT';
   tender_name: string;
   organization_name: string;
   address: string;
@@ -111,6 +111,13 @@ export interface TenderRow {
   data_source_mime_type?: string | null;
   has_result_attachment?: number;
   remarks?: string | null;
+  quantity?: number | null;
+  unit_name?: string | null;
+  procurement_type?: string | null;
+  sample_status?: string | null;
+  delivery_location?: string | null;
+  verification_status?: 'Unverified' | 'Verified' | 'Needs Review';
+  import_batch_id?: string | null;
   amendment_count?: number;
   document_count?: number;
   items: Array<{ id: string; item_id?: string | null; item_name: string; unit_name: string; quantity: number; rate: number; amount: number }>;
@@ -213,7 +220,7 @@ export interface AssigneeUser {
 }
 
 export function sourceLabel(source?: string | null): string {
-  if (source === 'PPMO_API') return 'PPMO Sync';
-  if (source === 'PPMO_FILE_IMPORT') return 'PPMO Import';
+  if (source === 'PPMO_FILE_IMPORT' || source === 'EXCEL_IMPORT') return 'Excel Import';
+  if (source === 'PPMO_API') return 'Legacy Import';
   return 'Manual';
 }
