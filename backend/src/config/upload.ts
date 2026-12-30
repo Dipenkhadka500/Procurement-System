@@ -5,11 +5,18 @@ import crypto from 'crypto';
 import { env } from './env.ts';
 import { BadRequestError } from '../exception/AppError.ts';
 
-const uploadRoot = path.isAbsolute(env.uploadDir)
+let uploadRoot = path.isAbsolute(env.uploadDir)
   ? env.uploadDir
   : path.resolve(process.cwd(), env.uploadDir);
-if (!fs.existsSync(uploadRoot)) {
-  fs.mkdirSync(uploadRoot, { recursive: true });
+try {
+  if (!fs.existsSync(uploadRoot)) {
+    fs.mkdirSync(uploadRoot, { recursive: true });
+  }
+} catch {
+  uploadRoot = '/tmp/dipen_uploads';
+  if (!fs.existsSync(uploadRoot)) {
+    fs.mkdirSync(uploadRoot, { recursive: true });
+  }
 }
 
 const storage = multer.diskStorage({

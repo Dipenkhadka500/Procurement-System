@@ -69,6 +69,10 @@ function jsonGzipMiddleware(
   res: express.Response,
   next: express.NextFunction
 ): void {
+  if (process.env.VERCEL) {
+    next();
+    return;
+  }
   const acceptEncoding = String(req.headers['accept-encoding'] || '');
   if (!/\bgzip\b/i.test(acceptEncoding) || req.method === 'HEAD') {
     next();

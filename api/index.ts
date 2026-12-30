@@ -1,9 +1,28 @@
+import type { Request, Response } from 'express';
 import { getDb } from '../database/db.ts';
 import { createBackendApp } from '../backend/src/app.ts';
 
-// Ensure schema migrations & initial seed data exist before handling any serverless request
-getDb();
+let cachedApp: ReturnType<typeof createBackendApp> | null = null;
 
-const app = createBackendApp();
+function getApp() {
+  if (!cachedApp) {
+    getDb();
+    cachedApp = createBackendApp();
+  }
+  return cachedApp;
+}
 
-export default app;
+export default function handler(req: Request, res: Response) {
+  try {
+    const app = getApp();
+    return app(req, res);
+  } catch (err) {
+    console.error('[Yantra ERP] Serverless initialization error:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Server initialization failed. Please try again in a moment.',
+      data: null,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}

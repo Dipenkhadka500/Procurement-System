@@ -33,10 +33,14 @@ export function getDb(): Database.Database {
   db.pragma('synchronous = NORMAL');
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 15000');
-  db.pragma('cache_size = -64000');
   db.pragma('temp_store = MEMORY');
-  db.pragma('mmap_size = 268435456');
-  db.pragma('wal_autocheckpoint = 1000');
+  if (process.env.VERCEL) {
+    db.pragma('cache_size = -16000');
+  } else {
+    db.pragma('cache_size = -64000');
+    db.pragma('mmap_size = 268435456');
+    db.pragma('wal_autocheckpoint = 1000');
+  }
 
   runMigrations(db);
   seedInitialData(db);

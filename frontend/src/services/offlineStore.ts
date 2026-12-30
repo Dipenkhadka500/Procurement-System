@@ -77,23 +77,25 @@ export function loadCachedResponse<T>(url: string, params?: Record<string, unkno
   return hit ? hit.data : null;
 }
 
-export function saveOfflineSession<U, M>(user: U | null, master: M | null): void {
-  if (user) {
-    writeJson(AUTH_USER_KEY, user);
-  } else {
+function purgeLegacyAuthKeys(): void {
+  try {
     localStorage.removeItem(AUTH_USER_KEY);
-  }
-  if (master) {
-    writeJson(MASTER_KEY, master);
-  } else if (user === null) {
     localStorage.removeItem(MASTER_KEY);
+  } catch {
+    // ignore if storage is disabled
   }
 }
 
+export function saveOfflineSession<U, M>(_user: U | null, _master: M | null): void {
+  // Auth sessions are strictly ephemeral in memory and must never be persisted to disk.
+  purgeLegacyAuthKeys();
+}
+
 export function loadOfflineSession<U, M>(): { user: U | null; master: M | null } {
+  purgeLegacyAuthKeys();
   return {
-    user: readJson<U>(AUTH_USER_KEY),
-    master: readJson<M>(MASTER_KEY),
+    user: null,
+    master: null,
   };
 }
 

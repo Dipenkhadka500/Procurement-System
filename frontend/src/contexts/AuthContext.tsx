@@ -9,7 +9,6 @@ import {
 } from '../services/api';
 import {
   clearOfflineCache,
-  loadOfflineSession,
   saveOfflineSession,
 } from '../services/offlineStore';
 
@@ -34,10 +33,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshMaster = useCallback(async (): Promise<MasterBundle> => {
     const bundle = await apiGet<MasterBundle>('/master/bundle');
     setMaster(bundle);
-    setUser((curr) => {
-      if (curr) saveOfflineSession(curr, bundle);
-      return curr;
-    });
     return bundle;
   }, []);
 
@@ -50,21 +45,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    const handlePageHide = (event: PageTransitionEvent) => {
+      if (event.persisted) return;
+      setStoredToken(null);
+      clearOfflineCache();
+      setUser(null);
+      setMaster(null);
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, []);
+
+  useEffect(() => {
     async function restoreSession() {
       const token = getStoredToken();
-      const cached = loadOfflineSession<AuthUser, MasterBundle>();
+      saveOfflineSession(null, null);
 
       if (!token) {
-        setIsLoading(false);
-        return;
-      }
-
-      // If launching desktop app offline, restore last verified session immediately
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        if (cached.user) {
-          setUser(cached.user);
-          if (cached.master) setMaster(cached.master);
-        }
+        clearOfflineCache();
         setIsLoading(false);
         return;
       }
@@ -74,16 +74,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(me);
         const bundle = await apiGet<MasterBundle>('/master/bundle');
         setMaster(bundle);
-        saveOfflineSession(me, bundle);
       } catch {
-        // Only clear session if token was cleared by an explicit HTTP 401; otherwise keep cached offline session
-        if (!getStoredToken()) {
-          setUser(null);
-          setMaster(null);
-        } else if (cached.user) {
-          setUser(cached.user);
-          if (cached.master) setMaster(cached.master);
-        }
+        setStoredToken(null);
+        clearOfflineCache();
+        setUser(null);
+        setMaster(null);
       } finally {
         setIsLoading(false);
       }
@@ -104,7 +99,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(authUser);
     const bundle = await apiGet<MasterBundle>('/master/bundle');
     setMaster(bundle);
-    saveOfflineSession(authUser, bundle);
     return authUser;
   }, []);
 

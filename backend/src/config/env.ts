@@ -108,7 +108,7 @@ export const env = {
   get ppmoApiKey(): string | null {
     return getPpmoApiKey();
   },
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '12h',
   uploadDir: process.env.UPLOAD_DIR || defaultUploadDir,
   nodeEnv: process.env.NODE_ENV || 'development',
 };

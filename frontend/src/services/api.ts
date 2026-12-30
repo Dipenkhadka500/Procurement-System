@@ -74,15 +74,30 @@ export function subscribeUnauthorized(listener: UnauthorizedListener): () => voi
   };
 }
 
+let inMemoryToken: string | null = null;
+
+if (typeof window !== 'undefined') {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return inMemoryToken;
 }
 
 export function setStoredToken(token: string | null): void {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
+  inMemoryToken = token;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(TOKEN_KEY);
+      window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // ignore storage errors
+    }
   }
 }
 
