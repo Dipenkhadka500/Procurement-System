@@ -33,7 +33,9 @@ export const ProtectedRoute: React.FC<{
       <div className="rounded-xl border border-red-200 bg-white p-8 text-center dark:border-red-900/60 dark:bg-[#0f221b]">
         <h2 className="text-lg font-semibold text-[#0f241d] dark:text-white">Access Restricted</h2>
         <p className="mt-1 text-sm text-[#5e7368] dark:text-[#e2ebe6]">
-          Your active role ({user.roleNames.join(', ')}) does not have permission to view this module.
+          {user.roleNames.length > 0
+            ? `Your active role (${user.roleNames.join(', ')}) does not have permission to view this module.`
+            : 'No role is assigned to your account yet. Ask the Super Admin to assign a role and module permissions.'}
         </p>
       </div>
     );

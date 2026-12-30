@@ -19,16 +19,11 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import type { AuthUser, LoginChallengeResponse, TotpSetupInitResponse } from '../../types/erp';
 
 const ROLE_QUICK_ACCOUNTS = [
-  { role: 'Super Admin (MD)', username: 'admin', desc: 'Full system access & MD approvals' },
-  { role: 'Operations Manager', username: 'manager', desc: 'Executive oversight & approvals' },
-  { role: 'Procurement Officer', username: 'procurement', desc: 'Indents, Quotations, POs, LC/TT, Shipments' },
-  { role: 'Tender & e-GP Officer', username: 'tender', desc: 'Tenders, Excel import/export & bidding' },
-  { role: 'Store Officer', username: 'store', desc: 'Item Master, GRN Posting, Inventory Ledger' },
-  { role: 'Inventory Officer', username: 'inventory', desc: 'Stores, stock monitoring & receipts' },
-  { role: 'Production Officer', username: 'production', desc: 'BOM, Production Planning, Issue & Receipt' },
-  { role: 'QC & BOM Officer', username: 'qc', desc: 'Quality control, specifications & BOM' },
-  { role: 'Dispatch Officer', username: 'dispatch', desc: 'Customers, Delivery Challans, Dispatch' },
-  { role: 'Logistics Coordinator', username: 'logistics', desc: 'Dispatch tracking & customer delivery' },
+  { role: 'Super Admin', username: 'admin@dipensystem.com', desc: 'Full access & password management' },
+  { role: 'Sajal Khadka', username: 'sajal.khadka@birathealthcare.com', desc: 'Email sign-in' },
+  { role: 'Dispatch', username: 'dispatch@birathealthcare.com', desc: 'Email sign-in' },
+  { role: 'Packing', username: 'packing@birathealthcare.com', desc: 'Email sign-in' },
+  { role: 'Store', username: 'store@birathealthcare.com', desc: 'Email sign-in' },
 ];
 
 const ROUTE_PERMISSION_ORDER: Array<{ path: string; perms: string[] }> = [
@@ -60,7 +55,7 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [step, setStep] = useState<AuthStep>('credentials');
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -327,24 +322,24 @@ export const LoginPage: React.FC = () => {
                   Sign in to <span className="font-brand text-[#08244b] dark:text-white">Yantra</span>
                 </h2>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                  Step 1 of 2: Enter your username and password.
+                  Step 1 of 2: Enter your email address and password.
                 </p>
               </div>
 
               <form onSubmit={handleCredentialsSubmit} className="space-y-4">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-[#0f172a] dark:text-slate-100">
-                    Username or Email
+                    Email Address
                   </label>
                   <div className="relative">
                     <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                     <input
-                      type="text"
+                      type="email"
                       required
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       className="w-full rounded-lg border border-[#d8e0ea] bg-white py-2.5 pr-3 pl-9 text-sm text-[#0f172a] focus:border-[#08244b] focus:outline-none dark:border-[#24456d] dark:bg-[#132946] dark:text-white dark:placeholder:text-slate-400"
-                      placeholder="Enter username"
+                      placeholder="name@birathealthcare.com"
                     />
                   </div>
                 </div>
@@ -382,7 +377,7 @@ export const LoginPage: React.FC = () => {
                     Team Accounts
                   </span>
                   <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                    Click to select username
+                    Click to fill email
                   </span>
                 </div>
                 <div className="grid max-h-48 gap-1.5 overflow-y-auto pr-1">

@@ -175,3 +175,15 @@ export function requirePermission(...requiredPerms: string[]) {
     next();
   };
 }
+
+export function requireSuperAdmin(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user) {
+    next(new UnauthorizedError());
+    return;
+  }
+  if (!req.user.roles.includes('SUPER_ADMIN')) {
+    next(new ForbiddenError('Only the Super Admin account can create, edit, or reset user passwords and roles.'));
+    return;
+  }
+  next();
+}

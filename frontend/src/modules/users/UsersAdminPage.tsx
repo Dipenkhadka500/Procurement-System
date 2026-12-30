@@ -299,7 +299,7 @@ export const UsersAdminPage: React.FC = () => {
 
   const openCreateUser = () => {
     setEditingUserId(null);
-    const nonSuper = roles.find((r) => r.code !== 'SUPER_ADMIN') || roles[0];
+    const nonSuper = roles.find((r) => r.code !== 'SUPER_ADMIN');
     setUserForm({
       username: '',
       email: '',
@@ -356,15 +356,12 @@ export const UsersAdminPage: React.FC = () => {
 
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (userForm.roleIds.length === 0) {
-      notifyError('Role required', 'Select at least one role to define module access.');
-      return;
-    }
+    const cleanEmail = userForm.email.trim().toLowerCase();
     try {
       if (editingUserId) {
         await apiPatch(`/users/${editingUserId}`, {
-          username: userForm.username.trim(),
-          email: userForm.email.trim(),
+          username: cleanEmail,
+          email: cleanEmail,
           fullName: userForm.fullName.trim(),
           password: userForm.password.trim() || undefined,
           departmentId: userForm.departmentId || undefined,
@@ -374,19 +371,19 @@ export const UsersAdminPage: React.FC = () => {
         });
         notifySuccess(
           'User Updated',
-          `${userForm.username}${userForm.password.trim() ? ' updated with new password' : ' access & profile saved'}`
+          `${cleanEmail}${userForm.password.trim() ? ' updated with new password' : ' access & profile saved'}`
         );
       } else {
         await apiPost('/users', {
-          username: userForm.username.trim(),
-          email: userForm.email.trim(),
+          username: cleanEmail,
+          email: cleanEmail,
           fullName: userForm.fullName.trim(),
           password: userForm.password,
           departmentId: userForm.departmentId || undefined,
           phone: userForm.phone.trim() || undefined,
           roleIds: userForm.roleIds,
         });
-        notifySuccess('User Created', `${userForm.username} can now sign in with assigned module access`);
+        notifySuccess('User Created', `${cleanEmail} can now sign in and set up their authenticator app`);
       }
       setUserModalOpen(false);
       loadData();
@@ -1243,15 +1240,14 @@ export const UsersAdminPage: React.FC = () => {
         <form onSubmit={handleSaveUser} className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
-              Username (Login ID) <span className="text-rose-500 dark:text-red-400">*</span>
+              Email Address (Login ID) <span className="text-rose-500 dark:text-red-400">*</span>
             </label>
             <input
-              type="text"
+              type="email"
               required
-              minLength={3}
-              value={userForm.username}
-              onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
-              placeholder="e.g. ramesh.store"
+              value={userForm.email}
+              onChange={(e) => setUserForm({ ...userForm, email: e.target.value, username: e.target.value })}
+              placeholder="name@birathealthcare.com"
               className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
             />
           </div>
@@ -1265,20 +1261,7 @@ export const UsersAdminPage: React.FC = () => {
               minLength={2}
               value={userForm.fullName}
               onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })}
-              placeholder="e.g. Ramesh Shrestha"
-              className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
-              Email <span className="text-rose-500 dark:text-red-400">*</span>
-            </label>
-            <input
-              type="email"
-              required
-              value={userForm.email}
-              onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-              placeholder="user@company.com"
+              placeholder="e.g. Sajal Khadka"
               className="w-full rounded-lg border border-[#d8e2dc] px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none dark:border-[#1f4236]"
             />
           </div>
@@ -1325,7 +1308,7 @@ export const UsersAdminPage: React.FC = () => {
 
           <div className="sm:col-span-2">
             <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-[#f1f5f3]">
-              Assign Role(s) <span className="text-rose-500 dark:text-red-400">*</span>
+              Assign Role(s)
             </label>
             <div className="grid gap-2 sm:grid-cols-2">
               {roles.map((r) => {

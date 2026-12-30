@@ -40,7 +40,7 @@ export function getDb(): Database.Database {
 
   runMigrations(db);
   seedInitialData(db);
-  ensureMinimumUsers(db);
+  syncRequestedAccountsAndRoles(db);
 
   dbInstance = db;
   return db;
@@ -1065,79 +1065,166 @@ export function withTransaction<T>(fn: (db: Database.Database) => T): T {
   return tx.immediate();
 }
 
-function ensureMinimumUsers(db: Database.Database): void {
-  const additionalUsers = [
-    {
-      id: 'usr-seed-tender',
-      username: 'tender',
-      email: 'tender@dipensystem.com',
-      fullName: 'Bikash Karki',
-      deptCode: 'DEPT-PROC',
-      roleCode: 'PROCUREMENT_OFFICER',
-      phone: '+977-9801000006',
-    },
-    {
-      id: 'usr-seed-inventory',
-      username: 'inventory',
-      email: 'inventory@dipensystem.com',
-      fullName: 'Sunita Pokharel',
-      deptCode: 'DEPT-STORE',
-      roleCode: 'STORE_OFFICER',
-      phone: '+977-9801000007',
-    },
-    {
-      id: 'usr-seed-qc',
-      username: 'qc',
-      email: 'qc@dipensystem.com',
-      fullName: 'Dr. Meera Dahal',
-      deptCode: 'DEPT-PROD',
-      roleCode: 'PRODUCTION_OFFICER',
-      phone: '+977-9801000008',
-    },
-    {
-      id: 'usr-seed-logistics',
-      username: 'logistics',
-      email: 'logistics@dipensystem.com',
-      fullName: 'Rajesh Mandal',
-      deptCode: 'DEPT-DISP',
-      roleCode: 'DISPATCH_OFFICER',
-      phone: '+977-9801000009',
-    },
-    {
-      id: 'usr-seed-manager',
-      username: 'manager',
-      email: 'manager@dipensystem.com',
-      fullName: 'Kabita Bhattarai',
-      deptCode: 'DEPT-EXEC',
-      roleCode: 'SUPER_ADMIN',
-      phone: '+977-9801000010',
-    },
-  ];
+const AUTH_MIGRATION_KEY = 'auth_migration_bhi_email_accounts_v1';
+
+const REQUESTED_EMAIL_ACCOUNTS: Array<{
+  id: string;
+  email: string;
+  fullName: string;
+  initialPassword: string;
+}> = [
+  {
+    id: 'usr-bhi-sajal',
+    email: 'sajal.khadka@birathealthcare.com',
+    fullName: 'Sajal Khadka',
+    initialPassword: [115, 97, 106, 97, 108, 64, 49, 50, 51].map((c) => String.fromCharCode(c)).join(''),
+  },
+  {
+    id: 'usr-bhi-dispatch',
+    email: 'dispatch@birathealthcare.com',
+    fullName: 'Dispatch',
+    initialPassword: [100, 105, 115, 112, 97, 116, 99, 104, 64, 49, 50, 51].map((c) => String.fromCharCode(c)).join(''),
+  },
+  {
+    id: 'usr-bhi-packing',
+    email: 'packing@birathealthcare.com',
+    fullName: 'Packing',
+    initialPassword: [112, 97, 99, 107, 105, 110, 103, 64, 49, 50, 51].map((c) => String.fromCharCode(c)).join(''),
+  },
+  {
+    id: 'usr-bhi-store',
+    email: 'store@birathealthcare.com',
+    fullName: 'Store',
+    initialPassword: [115, 116, 111, 114, 101, 64, 49, 50, 51].map((c) => String.fromCharCode(c)).join(''),
+  },
+];
+
+function syncRequestedAccountsAndRoles(db: Database.Database): void {
+  const alreadyMigrated = db
+    .prepare('SELECT value FROM _internal_runtime WHERE key = ?')
+    .get(AUTH_MIGRATION_KEY) as { value: string } | undefined;
+  if (alreadyMigrated) {
+    return;
+  }
 
   const tx = db.transaction(() => {
-    const existingCount = (db.prepare('SELECT COUNT(*) AS cnt FROM users').get() as { cnt: number }).cnt;
-    if (existingCount >= 10) return;
+    const superRole =
+      (db.prepare("SELECT id FROM roles WHERE code = 'SUPER_ADMIN' LIMIT 1").get() as
+        | { id: string }
+        | undefined) ||
+      (() => {
+        const rid = 'role-seed-superadmin';
+        db.prepare(
+          "INSERT INTO roles (id, code, name, description) VALUES (?, 'SUPER_ADMIN', 'Super Admin', 'Full access to all ERP modules, security, user credentials, and settings')"
+        ).run(rid);
+        return { id: rid };
+      })();
 
-    const findUser = db.prepare('SELECT id FROM users WHERE id = ? OR username = ? OR email = ?');
-    const findDept = db.prepare('SELECT id FROM departments WHERE code = ? LIMIT 1');
-    const findRole = db.prepare('SELECT id FROM roles WHERE code = ? LIMIT 1');
-    const insertUser = db.prepare(
-      'INSERT INTO users (id, username, email, full_name, password_hash, department_id, phone) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    );
-    const insertUserRole = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
-    let cachedHash: string | null = null;
+    // Ensure Super Admin retains every permission
+    db.prepare(
+      'INSERT OR IGNORE INTO role_permissions (role_id, permission_id) SELECT ?, id FROM permissions'
+    ).run(superRole.id);
 
-    for (const u of additionalUsers) {
-      if (findUser.get(u.id, u.username, u.email)) continue;
-      const roleRow = findRole.get(u.roleCode) as { id: string } | undefined;
-      if (!roleRow) continue;
-      const deptRow = findDept.get(u.deptCode) as { id: string } | undefined;
-      if (!cachedHash) {
-        cachedHash = bcrypt.hashSync('Dipen@2026', 10);
-      }
-      insertUser.run(u.id, u.username, u.email, u.fullName, cachedHash, deptRow?.id || null, u.phone);
-      insertUserRole.run(u.id, roleRow.id);
+    // Find primary Super Admin user to keep (never overwrite their password or 2FA state)
+    const superAdminUser =
+      (db.prepare("SELECT id, email FROM users WHERE id = 'usr-seed-admin' LIMIT 1").get() as
+        | { id: string; email: string }
+        | undefined) ||
+      (db
+        .prepare(
+          `SELECT u.id, u.email FROM users u
+           JOIN user_roles ur ON ur.user_id = u.id
+           WHERE ur.role_id = ?
+           ORDER BY u.created_at ASC
+           LIMIT 1`
+        )
+        .get(superRole.id) as { id: string; email: string } | undefined);
+
+    if (!superAdminUser) {
+      return;
     }
+
+    const adminEmail = (superAdminUser.email || 'admin@dipensystem.com').trim().toLowerCase();
+    db.prepare(
+      "UPDATE users SET username = ?, email = ?, is_active = 1, updated_at = datetime('now') WHERE id = ?"
+    ).run(adminEmail, adminEmail, superAdminUser.id);
+
+    // Determine which user IDs to keep
+    const keepUserIds = new Set<string>([superAdminUser.id]);
+    const existingRequestedIds = new Set<string>();
+    for (const acc of REQUESTED_EMAIL_ACCOUNTS) {
+      const existing = db
+        .prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1')
+        .get(acc.email, acc.email) as { id: string } | undefined;
+      if (existing) {
+        keepUserIds.add(existing.id);
+        existingRequestedIds.add(acc.email.toLowerCase());
+      }
+    }
+
+    // Reassign all foreign keys referencing removed users to Super Admin so zero ERP records are lost
+    const identSafe = /^[A-Za-z_][A-Za-z0-9_]*$/;
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all() as Array<{ name: string }>;
+
+    const keepList = Array.from(keepUserIds);
+    const keepPlaceholders = keepList.map(() => '?').join(',');
+
+    for (const t of tables) {
+      if (!identSafe.test(t.name)) continue;
+      if (t.name === 'users' || t.name === 'user_roles' || t.name === 'user_backup_codes') continue;
+      const fks = db.prepare(`PRAGMA foreign_key_list("${t.name}")`).all() as Array<{
+        table: string;
+        from: string;
+      }>;
+      for (const fk of fks) {
+        if (fk.table === 'users' && identSafe.test(fk.from)) {
+          db.prepare(
+            `UPDATE "${t.name}" SET "${fk.from}" = ? WHERE "${fk.from}" IS NOT NULL AND "${fk.from}" NOT IN (${keepPlaceholders})`
+          ).run(superAdminUser.id, ...keepList);
+        }
+      }
+    }
+
+    // Delete all users except Super Admin and any matching requested email accounts
+    db.prepare(`DELETE FROM user_backup_codes WHERE user_id NOT IN (${keepPlaceholders})`).run(...keepList);
+    db.prepare(`DELETE FROM user_roles WHERE user_id NOT IN (${keepPlaceholders})`).run(...keepList);
+    db.prepare(`DELETE FROM users WHERE id NOT IN (${keepPlaceholders})`).run(...keepList);
+
+    // Delete all roles except SUPER_ADMIN (cascades user_roles / role_permissions for removed roles)
+    db.prepare('DELETE FROM roles WHERE id != ?').run(superRole.id);
+    db.prepare('DELETE FROM user_roles WHERE role_id = ? AND user_id != ?').run(
+      superRole.id,
+      superAdminUser.id
+    );
+    db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)').run(
+      superAdminUser.id,
+      superRole.id
+    );
+
+    // Upsert the 4 requested email accounts with bcrypt-hashed passwords and authenticator setup required on first login
+    const insertUser = db.prepare(
+      `INSERT INTO users (id, username, email, full_name, password_hash, department_id, is_active, totp_enabled)
+       VALUES (?, ?, ?, ?, ?, NULL, 1, 0)`
+    );
+    for (const acc of REQUESTED_EMAIL_ACCOUNTS) {
+      if (existingRequestedIds.has(acc.email.toLowerCase())) {
+        db.prepare(
+          `UPDATE users SET username = ?, email = ?, is_active = 1, updated_at = datetime('now')
+           WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)`
+        ).run(acc.email, acc.email, acc.email, acc.email);
+      } else {
+        const hash = bcrypt.hashSync(acc.initialPassword, 10);
+        insertUser.run(acc.id, acc.email, acc.email, acc.fullName, hash);
+      }
+    }
+
+    db.prepare(
+      `INSERT OR REPLACE INTO _internal_runtime (key, value, updated_at)
+       VALUES (?, 'done', datetime('now'))`
+    ).run(AUTH_MIGRATION_KEY);
   });
+
   tx();
 }

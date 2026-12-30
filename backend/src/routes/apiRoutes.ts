@@ -7,6 +7,7 @@ import {
   authenticate,
   loadAuthUser,
   requirePermission,
+  requireSuperAdmin,
   signChallengeToken,
   signToken,
   verifyChallengeToken,
@@ -136,10 +137,11 @@ router.post(
   '/auth/login',
   asyncHandler((req, res) => {
     const schema = z.object({
-      username: z.string().min(1),
+      username: z.string().trim().email('Please enter a valid email address'),
       password: z.string().min(1),
     });
     const { username, password } = schema.parse(req.body);
+    const loginEmail = username.toLowerCase();
     const db = getDb();
     const userRow = db
       .prepare(
@@ -147,9 +149,9 @@ router.post(
                 COALESCE(totp_enabled, 0) AS totp_enabled,
                 COALESCE(totp_period, 30) AS totp_period,
                 totp_locked_until
-         FROM users WHERE username = ? OR email = ?`
+         FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)`
       )
-      .get(username.trim(), username.trim()) as
+      .get(loginEmail, loginEmail) as
       | {
           id: string;
           username: string;
@@ -164,7 +166,7 @@ router.post(
       | undefined;
 
     if (!userRow || !bcrypt.compareSync(password, userRow.password_hash)) {
-      throw new UnauthorizedError('Invalid username or password');
+      throw new UnauthorizedError('Invalid email or password');
     }
     if (userRow.is_active !== 1) {
       throw new UnauthorizedError('Your account has been deactivated by an administrator');
@@ -2419,7 +2421,7 @@ router.get(
 router.get(
   '/users',
   authenticate,
-  requirePermission('USER_ADMIN'),
+  requireSuperAdmin,
   asyncHandler((_req, res) => {
     sendSuccess(res, masterAdminService.listUsersAndRoles());
   })
@@ -2428,11 +2430,11 @@ router.get(
 router.post(
   '/users',
   authenticate,
-  requirePermission('USER_ADMIN'),
+  requireSuperAdmin,
   asyncHandler((req, res) => {
     const schema = z.object({
-      username: z.string().min(3),
-      email: z.string().email(),
+      username: z.string().trim().email('Login ID must be a valid email address'),
+      email: z.string().trim().email('Email must be a valid email address'),
       fullName: z.string().min(2),
       password: z.string().min(6),
       departmentId: z.string().optional(),
@@ -2447,16 +2449,16 @@ router.post(
 router.patch(
   '/users/:id',
   authenticate,
-  requirePermission('USER_ADMIN'),
+  requireSuperAdmin,
   asyncHandler((req, res) => {
     const schema = z.object({
-      username: z.string().min(3),
-      email: z.string().email(),
+      username: z.string().trim().email('Login ID must be a valid email address'),
+      email: z.string().trim().email('Email must be a valid email address'),
       fullName: z.string().min(2),
       password: z.string().optional(),
       departmentId: z.string().optional(),
       phone: z.string().optional(),
-      roleIds: z.array(z.string().min(1)).min(1),
+      roleIds: z.array(z.string().min(1)).default([]),
       isActive: z.boolean().optional(),
     });
     sendSuccess(
@@ -2470,7 +2472,7 @@ router.patch(
 router.patch(
   '/users/:id/status',
   authenticate,
-  requirePermission('USER_ADMIN'),
+  requireSuperAdmin,
   asyncHandler((req, res) => {
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
     sendSuccess(res, masterAdminService.toggleUserActive(String(req.params.id), isActive, req.user!), 'User status updated');
@@ -2480,7 +2482,7 @@ router.patch(
 router.post(
   '/users/:id/reset-2fa',
   authenticate,
-  requirePermission('USER_ADMIN'),
+  requireSuperAdmin,
   asyncHandler((req, res) => {
     sendSuccess(
       res,
@@ -2493,7 +2495,7 @@ router.post(
 router.post(
   '/roles',
   authenticate,
-  requirePermission('USER_ADMIN'),
+  requireSuperAdmin,
   asyncHandler((req, res) => {
     const schema = z.object({
       name: z.string().min(2),
@@ -2508,7 +2510,7 @@ router.post(
 router.patch(
   '/roles/:id',
   authenticate,
-  requirePermission('USER_ADMIN'),
+  requireSuperAdmin,
   asyncHandler((req, res) => {
     const schema = z.object({
       name: z.string().min(2),
@@ -2526,7 +2528,7 @@ router.patch(
 router.delete(
   '/roles/:id',
   authenticate,
-  requirePermission('USER_ADMIN'),
+  requireSuperAdmin,
   asyncHandler((req, res) => {
     sendSuccess(
       res,

@@ -801,19 +801,16 @@ export function createUser(
   actor: AuthUser
 ) {
   return withTransaction((db) => {
-    const cleanUsername = payload.username.trim();
     const cleanEmail = payload.email.trim().toLowerCase();
+    const cleanUsername = cleanEmail;
     const exists = db
       .prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)')
       .get(cleanUsername, cleanEmail);
-    if (exists) throw new ConflictError('Username or email already exists');
+    if (exists) throw new ConflictError('An account with this email already exists');
 
     const resolvedRoleIds = Array.from(
       new Set([...(payload.roleIds || []), ...(payload.roleId ? [payload.roleId] : [])].filter(Boolean))
     );
-    if (resolvedRoleIds.length === 0) {
-      throw new ConflictError('At least one role must be assigned to the user');
-    }
 
     const id = crypto.randomUUID();
     const hash = bcrypt.hashSync(payload.password, 10);
@@ -861,17 +858,14 @@ export function updateUser(
       | undefined;
     if (!existing) throw new NotFoundError('User not found');
 
-    const cleanUsername = payload.username.trim();
     const cleanEmail = payload.email.trim().toLowerCase();
+    const cleanUsername = cleanEmail;
     const conflict = db
       .prepare('SELECT id FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND id != ?')
       .get(cleanUsername, cleanEmail, userId);
-    if (conflict) throw new ConflictError('Another user already uses that username or email');
+    if (conflict) throw new ConflictError('Another user already uses that email');
 
-    const resolvedRoleIds = Array.from(new Set(payload.roleIds.filter(Boolean)));
-    if (resolvedRoleIds.length === 0) {
-      throw new ConflictError('At least one role must remain assigned to the user');
-    }
+    const resolvedRoleIds = Array.from(new Set((payload.roleIds || []).filter(Boolean)));
 
     if (userId === actor.id && payload.isActive === false) {
       throw new ConflictError('You cannot deactivate your own active session account');

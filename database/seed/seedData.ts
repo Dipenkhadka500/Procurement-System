@@ -45,22 +45,14 @@ export function seedInitialData(db: Database.Database): void {
     insertDept.run(deptIds.prod, 'DEPT-PROD', 'Manufacturing & Production', 'Prakash Thapa');
     insertDept.run(deptIds.disp, 'DEPT-DISP', 'Logistics & Dispatch', 'Anil Gurung');
 
-    // 2. Roles (5 required ERP roles with deterministic IDs)
+    // 2. Role (only Super Admin role by default; additional roles can be created by Super Admin)
     const roleIds = {
       superAdmin: 'role-seed-superadmin',
-      procurement: 'role-seed-procurement',
-      store: 'role-seed-store',
-      production: 'role-seed-production',
-      dispatch: 'role-seed-dispatch',
     };
     const insertRole = db.prepare(
       'INSERT INTO roles (id, code, name, description) VALUES (?, ?, ?, ?)'
     );
-    insertRole.run(roleIds.superAdmin, 'SUPER_ADMIN', 'Super Admin', 'Full access to all ERP modules, MD approvals, security, and settings');
-    insertRole.run(roleIds.procurement, 'PROCUREMENT_OFFICER', 'Procurement Officer', 'Manage indents, suppliers, freight forwarders, quotations, POs, LC/TT, shipments, and tenders');
-    insertRole.run(roleIds.store, 'STORE_OFFICER', 'Store Officer', 'Manage item master, warehouses, GRN posting, and inventory ledger');
-    insertRole.run(roleIds.production, 'PRODUCTION_OFFICER', 'Production Officer', 'Manage BOM, production orders, material issues, and finished goods receipts');
-    insertRole.run(roleIds.dispatch, 'DISPATCH_OFFICER', 'Dispatch Officer', 'Manage customers, delivery challans, and finished goods dispatch');
+    insertRole.run(roleIds.superAdmin, 'SUPER_ADMIN', 'Super Admin', 'Full access to all ERP modules, MD approvals, security, user credentials, and settings');
 
     // 3. Permissions
     const permCodes = [
@@ -102,66 +94,31 @@ export function seedInitialData(db: Database.Database): void {
     for (const pid of Object.values(permMap)) {
       insertRolePerm.run(roleIds.superAdmin, pid);
     }
-    const assignPerms = (roleId: string, codes: string[]) => {
-      for (const c of codes) {
-        insertRolePerm.run(roleId, permMap[c]);
-      }
-    };
-    assignPerms(roleIds.procurement, [
-      'DASHBOARD_VIEW', 'INDENT_MANAGE', 'INDENT_APPROVE', 'SUPPLIER_MANAGE',
-      'QUOTATION_MANAGE', 'PO_MANAGE', 'PAYMENT_MANAGE', 'SHIPMENT_MANAGE',
-      'TENDER_MANAGE', 'INVENTORY_VIEW', 'REPORT_VIEW',
-    ]);
-    assignPerms(roleIds.store, [
-      'DASHBOARD_VIEW', 'INDENT_MANAGE', 'ITEM_MANAGE', 'INVENTORY_VIEW',
-      'GRN_POST', 'REPORT_VIEW',
-    ]);
-    assignPerms(roleIds.production, [
-      'DASHBOARD_VIEW', 'INDENT_MANAGE', 'ITEM_MANAGE', 'INVENTORY_VIEW',
-      'BOM_MANAGE', 'PRODUCTION_MANAGE', 'REPORT_VIEW',
-    ]);
-    assignPerms(roleIds.dispatch, [
-      'DASHBOARD_VIEW', 'INVENTORY_VIEW', 'DISPATCH_MANAGE', 'TENDER_MANAGE', 'REPORT_VIEW',
-    ]);
 
-    // 4. Users (10 multi-user accounts with deterministic IDs)
+    // 4. Primary Super Admin user (email-based login; requested team accounts added by syncRequestedAccountsAndRoles)
+    const adminId = 'usr-seed-admin';
     const userIds = {
-      admin: 'usr-seed-admin',
-      proc: 'usr-seed-procurement',
-      store: 'usr-seed-store',
-      prod: 'usr-seed-production',
-      disp: 'usr-seed-dispatch',
-      tender: 'usr-seed-tender',
-      inventory: 'usr-seed-inventory',
-      qc: 'usr-seed-qc',
-      logistics: 'usr-seed-logistics',
-      manager: 'usr-seed-manager',
+      admin: adminId,
+      proc: adminId,
+      store: adminId,
+      prod: adminId,
+      disp: adminId,
     };
     const insertUser = db.prepare(
       'INSERT INTO users (id, username, email, full_name, password_hash, department_id, phone) VALUES (?, ?, ?, ?, ?, ?, ?)'
     );
-    insertUser.run(userIds.admin, 'admin', 'admin@dipensystem.com', 'Dipen Khadka (MD / Super Admin)', defaultPasswordHash, deptIds.exec, '+977-9801000001');
-    insertUser.run(userIds.proc, 'procurement', 'procurement@dipensystem.com', 'Suman Adhikari', defaultPasswordHash, deptIds.proc, '+977-9801000002');
-    insertUser.run(userIds.store, 'store', 'store@dipensystem.com', 'Ramesh Shrestha', defaultPasswordHash, deptIds.store, '+977-9801000003');
-    insertUser.run(userIds.prod, 'production', 'production@dipensystem.com', 'Prakash Thapa', defaultPasswordHash, deptIds.prod, '+977-9801000004');
-    insertUser.run(userIds.disp, 'dispatch', 'dispatch@dipensystem.com', 'Anil Gurung', defaultPasswordHash, deptIds.disp, '+977-9801000005');
-    insertUser.run(userIds.tender, 'tender', 'tender@dipensystem.com', 'Bikash Karki', defaultPasswordHash, deptIds.proc, '+977-9801000006');
-    insertUser.run(userIds.inventory, 'inventory', 'inventory@dipensystem.com', 'Sunita Pokharel', defaultPasswordHash, deptIds.store, '+977-9801000007');
-    insertUser.run(userIds.qc, 'qc', 'qc@dipensystem.com', 'Dr. Meera Dahal', defaultPasswordHash, deptIds.prod, '+977-9801000008');
-    insertUser.run(userIds.logistics, 'logistics', 'logistics@dipensystem.com', 'Rajesh Mandal', defaultPasswordHash, deptIds.disp, '+977-9801000009');
-    insertUser.run(userIds.manager, 'manager', 'manager@dipensystem.com', 'Kabita Bhattarai', defaultPasswordHash, deptIds.exec, '+977-9801000010');
+    insertUser.run(
+      userIds.admin,
+      'admin@dipensystem.com',
+      'admin@dipensystem.com',
+      'Dipen Khadka (MD / Super Admin)',
+      defaultPasswordHash,
+      deptIds.exec,
+      '+977-9801000001'
+    );
 
     const insertUserRole = db.prepare('INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)');
     insertUserRole.run(userIds.admin, roleIds.superAdmin);
-    insertUserRole.run(userIds.proc, roleIds.procurement);
-    insertUserRole.run(userIds.store, roleIds.store);
-    insertUserRole.run(userIds.prod, roleIds.production);
-    insertUserRole.run(userIds.disp, roleIds.dispatch);
-    insertUserRole.run(userIds.tender, roleIds.procurement);
-    insertUserRole.run(userIds.inventory, roleIds.store);
-    insertUserRole.run(userIds.qc, roleIds.production);
-    insertUserRole.run(userIds.logistics, roleIds.dispatch);
-    insertUserRole.run(userIds.manager, roleIds.superAdmin);
 
     // 5. Exchange Rates
     const insertRate = db.prepare(
